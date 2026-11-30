@@ -28,20 +28,26 @@ class ShayebGameBridge {
     SupabaseClient? client,
     MediaStorageService? mediaStorage,
   })  : _client = client ?? Supabase.instance.client,
-        _mediaStorage = mediaStorage ?? SupabaseMediaStorageService(client: client);
+        _mediaStorage =
+            mediaStorage ?? SupabaseMediaStorageService(client: client);
 
   final SupabaseClient _client;
   final MediaStorageService _mediaStorage;
+  Future<String>? _signIn;
+  int _roomWatchSequence = 0;
 
   SupabaseClient get client => _client;
 
-  Future<String> ensureAnonymousLogin() async {
+  Future<String> ensureAnonymousLogin() {
     final existing = _client.auth.currentUser;
-    if (existing != null) return existing.id;
+    if (existing != null) return Future.value(existing.id);
+    return _signIn ??=
+        _createAnonymousSession().whenComplete(() => _signIn = null);
+  }
+
+  Future<String> _createAnonymousSession() async {
     final res = await _client.auth.signInAnonymously();
-    final uid = res.user?.id;
-    if (uid == null) throw StateError('فشل تسجيل الدخول، جرّب تاني');
-    return uid;
+    return res.user?.id ?? (throw StateError('فشل تسجيل الدخول، جرّب تاني'));
   }
 
   String get uid {
@@ -129,7 +135,8 @@ class ShayebGameBridge {
     await _invokeGame('leaveRoom', {'roomId': roomId});
   }
 
-  Future<void> kickPlayer({required String roomId, required String targetUid}) async {
+  Future<void> kickPlayer(
+      {required String roomId, required String targetUid}) async {
     await _invokeGame('kickPlayer', {
       'roomId': roomId,
       'targetUid': targetUid,
@@ -143,7 +150,8 @@ class ShayebGameBridge {
     await _invokeGame('setPlayerReady', {'roomId': roomId, 'ready': ready});
   }
 
-  Future<void> setReady(String roomId, bool ready) => setPlayerReady(roomId, ready);
+  Future<void> setReady(String roomId, bool ready) =>
+      setPlayerReady(roomId, ready);
 
   // ---------------------------------------------------------------------------
   // 5. updateRoomSettings
@@ -314,7 +322,8 @@ class ShayebGameBridge {
       'type': type,
       if (attachmentUrl != null) 'attachmentUrl': attachmentUrl,
       if (attachmentType != null) 'attachmentType': attachmentType,
-      if (challengeInstanceId != null) 'challengeInstanceId': challengeInstanceId,
+      if (challengeInstanceId != null)
+        'challengeInstanceId': challengeInstanceId,
     });
   }
 
@@ -392,67 +401,84 @@ class ShayebGameBridge {
   Stream<ShayebDocSnapshot<Map<String, dynamic>>> watchRoom(String roomId) {
     late StreamController<ShayebDocSnapshot<Map<String, dynamic>>> controller;
     RealtimeChannel? channel;
+    var listening = true;
+    var fetching = false;
+    var refreshQueued = false;
 
     Future<void> fetchAndEmit() async {
-      try {
-        final state = await getRoomState(roomId);
-        if (!controller.isClosed) {
-          controller.add(ShayebDocSnapshot(exists: true, dataMap: state));
-        }
-      } catch (e) {
-        if (!controller.isClosed) {
-          controller.addError(e);
-        }
+      if (fetching) {
+        refreshQueued = true;
+        return;
       }
+      fetching = true;
+      do {
+        refreshQueued = false;
+        try {
+          final state =
+              await getRoomState(roomId).timeout(const Duration(seconds: 12));
+          if (listening) {
+            controller.add(ShayebDocSnapshot(exists: true, dataMap: state));
+          }
+        } catch (error, stack) {
+          if (listening) controller.addError(error, stack);
+        }
+      } while (listening && refreshQueued);
+      fetching = false;
     }
 
     controller = StreamController<ShayebDocSnapshot<Map<String, dynamic>>>(
       onListen: () {
-        fetchAndEmit();
-
-        channel = _client.channel('room_updates:$roomId')
-          ..onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'rooms',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'id',
-              value: roomId,
-            ),
-            callback: (_) => fetchAndEmit(),
-          )
-          ..onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'room_players',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'room_id',
-              value: roomId,
-            ),
-            callback: (_) => fetchAndEmit(),
-          )
-          ..onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'challenge_assignments',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'room_id',
-              value: roomId,
-            ),
-            callback: (_) => fetchAndEmit(),
-          )
-          ..subscribe();
+        channel =
+            _client.channel('room_updates:$roomId:${_roomWatchSequence++}')
+              ..onPostgresChanges(
+                event: PostgresChangeEvent.all,
+                schema: 'public',
+                table: 'rooms',
+                filter: PostgresChangeFilter(
+                  type: PostgresChangeFilterType.eq,
+                  column: 'id',
+                  value: roomId,
+                ),
+                callback: (_) => fetchAndEmit(),
+              )
+              ..onPostgresChanges(
+                event: PostgresChangeEvent.all,
+                schema: 'public',
+                table: 'room_players',
+                filter: PostgresChangeFilter(
+                  type: PostgresChangeFilterType.eq,
+                  column: 'room_id',
+                  value: roomId,
+                ),
+                callback: (_) => fetchAndEmit(),
+              )
+              ..onPostgresChanges(
+                event: PostgresChangeEvent.all,
+                schema: 'public',
+                table: 'challenge_assignments',
+                filter: PostgresChangeFilter(
+                  type: PostgresChangeFilterType.eq,
+                  column: 'room_id',
+                  value: roomId,
+                ),
+                callback: (_) => fetchAndEmit(),
+              )
+              ..subscribe((status, [error]) {
+                if (!listening) return;
+                if (status == RealtimeSubscribeStatus.subscribed) {
+                  unawaited(fetchAndEmit());
+                } else {
+                  controller
+                      .addError(error ?? StateError('Realtime ${status.name}'));
+                }
+              });
       },
       onCancel: () async {
+        listening = false;
         if (channel != null) {
           await _client.removeChannel(channel!);
         }
-        if (!controller.isClosed) {
-          await controller.close();
-        }
+        unawaited(controller.close());
       },
     );
 
@@ -460,7 +486,8 @@ class ShayebGameBridge {
   }
 
   /// Watches public round state (counts, turn, rankings - no secret card IDs).
-  Stream<ShayebDocSnapshot<Map<String, dynamic>>> watchPublicRound(String roomId) {
+  Stream<ShayebDocSnapshot<Map<String, dynamic>>> watchPublicRound(
+      String roomId) {
     return _client
         .from('game_states')
         .stream(primaryKey: ['room_id'])
@@ -543,7 +570,8 @@ class ShayebGameBridge {
   }
 
   /// Watches real-time room chat messages and system events.
-  Stream<ShayebQuerySnapshot<Map<String, dynamic>>> watchRoomMessages(String roomId) {
+  Stream<ShayebQuerySnapshot<Map<String, dynamic>>> watchRoomMessages(
+      String roomId) {
     return _client
         .from('chat_messages')
         .stream(primaryKey: ['id'])
@@ -599,10 +627,7 @@ class ShayebGameBridge {
       if (errDetails is Map && errDetails['error'] != null) {
         throw StateError(errDetails['error'].toString());
       }
-      throw StateError(e.reasonPhrase ?? 'خطأ في السيرفر (${e.status})');
-    } catch (e) {
-      if (e is StateError) rethrow;
-      throw StateError(e.toString());
+      rethrow;
     }
   }
 }

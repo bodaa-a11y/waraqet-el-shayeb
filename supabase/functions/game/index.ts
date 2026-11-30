@@ -691,6 +691,8 @@ Deno.serve(async (req: Request) => {
           adminClient.from("game_states").select("public_state").eq("room_id", roomId).maybeSingle(),
           adminClient.from("player_hands").select("cards").eq("room_id", roomId).eq("user_id", uid).maybeSingle(),
         ]);
+        if (pubSnap.error) throw pubSnap.error;
+        if (handSnap.error) throw handSnap.error;
 
         const players = room.players as Array<{ uid: string; score: number; losses: number; firstFinishes: number }>;
         const scores: Record<string, number> = {};
@@ -705,7 +707,7 @@ Deno.serve(async (req: Request) => {
         const standings = rankMatchPlayers(players.map((p) => p.uid), scores, losses, firstFinishes);
 
         // Latest challenge of the current match (shape matches Flutter ActiveChallengeModel)
-        const { data: ca } = await adminClient
+        const { data: ca, error: challengeError } = await adminClient
           .from("challenge_assignments")
           .select("instance_id, round_number, loser_id, loser_nickname, status, redraw_count, proof_text, media_id, challenges(id, title, description, category, proof_type, estimated_duration_seconds)")
           .eq("room_id", roomId)
@@ -713,6 +715,7 @@ Deno.serve(async (req: Request) => {
           .order("assigned_at", { ascending: false })
           .limit(1)
           .maybeSingle();
+        if (challengeError) throw challengeError;
         // deno-lint-ignore no-explicit-any
         const ch: any = ca ? (Array.isArray(ca.challenges) ? ca.challenges[0] : ca.challenges) : null;
         const activeChallenge = ca && ch

@@ -40,16 +40,17 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
     final title = _titleController.text.trim().isEmpty
         ? 'قعدة ${profile.nickname}'
         : _titleController.text.trim();
-    final roomId = await ref.read(activeGameSessionProvider.notifier).createRoom(
-          title: title,
-          maxPlayers: _maxPlayers,
-          totalRounds: _totalRounds,
-          direction: _direction,
-          visibility: _visibility,
-          challengeMode: _challengeMode,
-          turnTimerSeconds: _turnTimerSeconds,
-          localPracticeMode: _localPracticeMode,
-        );
+    final roomId =
+        await ref.read(activeGameSessionProvider.notifier).createRoom(
+              title: title,
+              maxPlayers: _maxPlayers,
+              totalRounds: _totalRounds,
+              direction: _direction,
+              visibility: _visibility,
+              challengeMode: _challengeMode,
+              turnTimerSeconds: _turnTimerSeconds,
+              localPracticeMode: _localPracticeMode,
+            );
     if (roomId != null && mounted) {
       widget.onRoomCreated(roomId);
     }
@@ -110,7 +111,8 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                           return ChoiceChip(
                             label: Text('$count لعيبة'),
                             selected: selected,
-                            onSelected: (_) => setState(() => _maxPlayers = count),
+                            onSelected: (_) =>
+                                setState(() => _maxPlayers = count),
                           );
                         }).toList(),
                       ),
@@ -130,9 +132,11 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                         children: [1, 3, 5].map((rounds) {
                           final selected = _totalRounds == rounds;
                           return ChoiceChip(
-                            label: Text(rounds == 1 ? 'جولة واحدة' : '$rounds جولات'),
+                            label: Text(
+                                rounds == 1 ? 'جولة واحدة' : '$rounds جولات'),
                             selected: selected,
-                            onSelected: (_) => setState(() => _totalRounds = rounds),
+                            onSelected: (_) =>
+                                setState(() => _totalRounds = rounds),
                           );
                         }).toList(),
                       ),
@@ -153,7 +157,8 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                           ChoiceChip(
                             label: const Text(ArEgStrings.clockwise),
                             selected: _direction == 'clockwise',
-                            onSelected: (_) => setState(() => _direction = 'clockwise'),
+                            onSelected: (_) =>
+                                setState(() => _direction = 'clockwise'),
                           ),
                           ChoiceChip(
                             label: const Text(ArEgStrings.counterclockwise),
@@ -215,12 +220,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                           ChoiceChip(
                             label: const Text(ArEgStrings.privateRoom),
                             selected: _visibility == 'private',
-                            onSelected: (_) => setState(() => _visibility = 'private'),
+                            onSelected: (_) =>
+                                setState(() => _visibility = 'private'),
                           ),
                           ChoiceChip(
                             label: const Text(ArEgStrings.publicRoom),
                             selected: _visibility == 'public',
-                            onSelected: (_) => setState(() => _visibility = 'public'),
+                            onSelected: (_) =>
+                                setState(() => _visibility = 'public'),
                           ),
                         ],
                       ),
@@ -241,17 +248,20 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                           ChoiceChip(
                             label: const Text(ArEgStrings.timer45Sec),
                             selected: _turnTimerSeconds == 45,
-                            onSelected: (_) => setState(() => _turnTimerSeconds = 45),
+                            onSelected: (_) =>
+                                setState(() => _turnTimerSeconds = 45),
                           ),
                           ChoiceChip(
                             label: const Text(ArEgStrings.timer30Sec),
                             selected: _turnTimerSeconds == 30,
-                            onSelected: (_) => setState(() => _turnTimerSeconds = 30),
+                            onSelected: (_) =>
+                                setState(() => _turnTimerSeconds = 30),
                           ),
                           ChoiceChip(
                             label: const Text(ArEgStrings.timerOff),
                             selected: _turnTimerSeconds == 0,
-                            onSelected: (_) => setState(() => _turnTimerSeconds = 0),
+                            onSelected: (_) =>
+                                setState(() => _turnTimerSeconds = 0),
                           ),
                         ],
                       ),
@@ -273,7 +283,8 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                         ),
                         value: _localPracticeMode,
                         activeThumbColor: ShayebColors.goldenAccent,
-                        onChanged: (v) => setState(() => _localPracticeMode = v),
+                        onChanged: (v) =>
+                            setState(() => _localPracticeMode = v),
                       ),
 
                       if (session.errorMessage != null) ...[
@@ -296,12 +307,10 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                               ),
                               const SizedBox(height: 8),
                               TextButton.icon(
-                                onPressed: () {
-                                  setState(() => _localPracticeMode = true);
-                                  _submit();
-                                },
-                                icon: const Icon(Icons.bolt_rounded),
-                                label: const Text('افتحها كقعدة تدريب محلية دلوقتي'),
+                                onPressed:
+                                    session.isConnecting ? null : _submit,
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('حاول تاني'),
                               ),
                             ],
                           ),
@@ -314,11 +323,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.meeting_room_rounded),
                         label: Text(
-                          session.isConnecting ? 'بنجهز الترابيزة...' : 'افتح القعدة يلا!',
+                          session.isConnecting
+                              ? 'بنجهز الترابيزة...'
+                              : 'افتح القعدة يلا!',
                         ),
                       ),
                     ],
@@ -428,6 +440,7 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
                         decoration: InputDecoration(
                           hintText: ArEgStrings.enterCodeHint,
                           errorText: _localError ?? session.errorMessage,
+                          errorMaxLines: 3,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -437,7 +450,10 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
                         label: Text(
                           session.isConnecting
                               ? 'بندخلك القعدة...'
-                              : ArEgStrings.joinNow,
+                              : session.errorMessage != null &&
+                                      _localError == null
+                                  ? 'حاول تاني'
+                                  : ArEgStrings.joinNow,
                         ),
                       ),
                     ],

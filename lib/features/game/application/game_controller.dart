@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../shayeb_game_bridge.dart';
@@ -43,8 +45,8 @@ class PlayerProfileNotifier extends StateNotifier<PlayerProfile> {
       final nickname = prefs.getString('shayeb_nickname') ?? 'معلم القهوة';
       final avatarId = prefs.getString('shayeb_avatar') ?? 'avatar_1';
       final sound = prefs.getBool('shayeb_sound') ?? true;
-      var soundVolume =
-          prefs.getDouble('shayeb_sound_volume') ?? ShayebSoundService.defaultVolume;
+      var soundVolume = prefs.getDouble('shayeb_sound_volume') ??
+          ShayebSoundService.defaultVolume;
       final volSchema = prefs.getInt('shayeb_sound_vol_schema') ?? 1;
       if (volSchema < 2) {
         if (soundVolume >= 0.50) {
@@ -107,11 +109,15 @@ class PlayerProfileNotifier extends StateNotifier<PlayerProfile> {
       if (uid != null) await prefs.setString('shayeb_uid', uid);
       if (nickname != null) await prefs.setString('shayeb_nickname', nickname);
       if (avatarId != null) await prefs.setString('shayeb_avatar', avatarId);
-      if (soundEnabled != null) await prefs.setBool('shayeb_sound', soundEnabled);
+      if (soundEnabled != null) {
+        await prefs.setBool('shayeb_sound', soundEnabled);
+      }
       if (soundVolume != null) {
         await prefs.setDouble('shayeb_sound_volume', soundVolume);
       }
-      if (hapticsEnabled != null) await prefs.setBool('shayeb_haptics', hapticsEnabled);
+      if (hapticsEnabled != null) {
+        await prefs.setBool('shayeb_haptics', hapticsEnabled);
+      }
       if (reducedMotion != null) {
         await prefs.setBool('shayeb_reduced_motion', reducedMotion);
       }
@@ -139,6 +145,8 @@ class PlayerProfileNotifier extends StateNotifier<PlayerProfile> {
 }
 
 /// Active multiplayer session state combining Room, PublicRound, PrivateHand, and Chat.
+enum RoomConnection { idle, connecting, connected, reconnecting }
+
 class ActiveGameSessionState {
   const ActiveGameSessionState({
     this.isOnlineFirebase = true,
@@ -151,6 +159,7 @@ class ActiveGameSessionState {
     this.ownHand = const [],
     this.messages = const [],
     this.activeReactions = const {},
+    this.connection = RoomConnection.idle,
   });
 
   final bool isOnlineFirebase;
@@ -163,6 +172,7 @@ class ActiveGameSessionState {
   final List<PlayingCardModel> ownHand;
   final List<ChatMessageModel> messages;
   final Map<String, String> activeReactions;
+  final RoomConnection connection;
 
   ActiveGameSessionState copyWith({
     bool? isOnlineFirebase,
@@ -178,6 +188,7 @@ class ActiveGameSessionState {
     List<PlayingCardModel>? ownHand,
     List<ChatMessageModel>? messages,
     Map<String, String>? activeReactions,
+    RoomConnection? connection,
   }) {
     return ActiveGameSessionState(
       isOnlineFirebase: isOnlineFirebase ?? this.isOnlineFirebase,
@@ -191,32 +202,44 @@ class ActiveGameSessionState {
       ownHand: ownHand ?? this.ownHand,
       messages: messages ?? this.messages,
       activeReactions: activeReactions ?? this.activeReactions,
+      connection: connection ?? this.connection,
     );
   }
 }
 
 final activeGameSessionProvider =
-    StateNotifierProvider<ActiveGameSessionController, ActiveGameSessionState>((ref) {
+    StateNotifierProvider<ActiveGameSessionController, ActiveGameSessionState>(
+        (ref) {
   return ActiveGameSessionController(ref);
 });
 
-class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> {
-  ActiveGameSessionController(this._ref) : super(const ActiveGameSessionState());
+final gameBridgeProvider =
+    Provider<ShayebGameBridge>((ref) => ShayebGameBridge());
+
+class ActiveGameSessionController
+    extends StateNotifier<ActiveGameSessionState> {
+  ActiveGameSessionController(this._ref)
+      : super(const ActiveGameSessionState());
 
   final Ref _ref;
-  ShayebGameBridge? _bridge;
   StreamSubscription<dynamic>? _roomSub;
   StreamSubscription<dynamic>? _roundSub;
   StreamSubscription<dynamic>? _handSub;
   StreamSubscription<dynamic>? _chatSub;
   Timer? _botTimer;
+  Timer? _reconnectTimer;
+  Timer? _syncTimeout;
+  final _reactionTimers = <String, Timer>{};
+  String? _onlineRoomId;
+  int _streamGeneration = 0;
+  int _reconnectAttempt = 0;
 
   // Authoritative secret state used ONLY when in explicit Local Practice / Widget Test mode
   Map<String, List<PlayingCardModel>> _localSecretHands = {};
   List<PlayingCardModel> _localDiscarded = [];
   final Set<String> _localUsedChallenges = {};
 
-  ShayebGameBridge get bridge => _bridge ??= ShayebGameBridge();
+  ShayebGameBridge get bridge => _ref.read(gameBridgeProvider);
 
   PlayerProfile get _profile => _ref.read(playerProfileProvider);
 
@@ -228,8 +251,7 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     state = state.copyWith(clearBanner: true);
   }
 
-  /// Creates an online Firebase room via Cloud Functions v2 (`createRoom`),
-  /// or initializes an explicit local practice room if `localPracticeMode` is true.
+  /// Creates a Supabase room or starts the explicitly selected local practice mode.
   Future<String?> createRoom({
     required String title,
     required int maxPlayers,
@@ -276,8 +298,7 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     } catch (error) {
       state = state.copyWith(
         isConnecting: false,
-        errorMessage:
-            'تعذر الاتصال بسيرفر اللعبة (${error.toString()}). تقدر تراجع إعدادات الاتصال أو تجرب قعدة التدريب المحلية.',
+        errorMessage: _admissionError(error, 'تعذّر إنشاء الغرفة. جرّب تاني.'),
       );
       return null;
     }
@@ -287,15 +308,6 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
   Future<String?> joinOnlineRoom({String? code, String? roomId}) async {
     state = state.copyWith(isConnecting: true, clearError: true);
     await _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap);
-
-    // If the user enters the code of an active local room in the current session
-    if (code != null &&
-        !state.isOnlineFirebase &&
-        state.room != null &&
-        state.room!.code.toUpperCase() == code.trim().toUpperCase()) {
-      state = state.copyWith(isConnecting: false);
-      return state.room!.roomId;
-    }
 
     try {
       final uid = await bridge.ensureAnonymousLogin();
@@ -312,31 +324,128 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     } catch (error) {
       state = state.copyWith(
         isConnecting: false,
-        errorMessage: 'مش قادرين ندخل القعدة: $error',
+        errorMessage:
+            _admissionError(error, 'تعذّر دخول الغرفة. راجع الكود وجرّب تاني.'),
       );
       return null;
     }
   }
 
+  String _admissionError(Object error, String fallback) {
+    if (error is AuthException && error.code == 'anonymous_provider_disabled') {
+      return 'تسجيل دخول الضيوف غير متاح على سيرفر اللعبة حاليًا.';
+    }
+    if (error is FunctionException && error.status == 404) {
+      return 'خدمة اللعب الأونلاين غير متاحة على السيرفر حاليًا.';
+    }
+    if (error is ClientException ||
+        error is TimeoutException ||
+        error is AuthRetryableFetchException) {
+      return 'الاتصال بسيرفر اللعبة اتقطع. راجع الإنترنت وجرّب تاني.';
+    }
+    return error is StateError ? error.message : fallback;
+  }
+
   void _subscribeToRoom(String roomId) {
+    _stopRoomWatch();
+    _onlineRoomId = roomId;
+    _reconnectAttempt = 0;
+    state = const ActiveGameSessionState(connection: RoomConnection.connecting);
+    _openRoomStreams(roomId);
+  }
+
+  void retryRoomConnection() {
+    final roomId = _onlineRoomId;
+    if (roomId == null || state.connection == RoomConnection.connected) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _cancelSubscriptions();
+    _openRoomStreams(roomId);
+  }
+
+  void _openRoomStreams(String roomId) {
+    final generation = ++_streamGeneration;
+    bool current() => mounted && generation == _streamGeneration;
+    void disconnected([Object? error, StackTrace? stack]) {
+      if (!current()) return;
+      _cancelSubscriptions();
+      state = state.copyWith(connection: RoomConnection.reconnecting);
+      final delay =
+          Duration(seconds: min(30, 1 << min(_reconnectAttempt++, 5)));
+      _reconnectTimer = Timer(delay, () {
+        _reconnectTimer = null;
+        if (mounted && _onlineRoomId == roomId) _openRoomStreams(roomId);
+      });
+    }
+
+    RoomStateModel? fetchedRoom;
+    PublicRoundModel? fetchedRound;
+    List<PlayingCardModel>? fetchedHand;
+    String? handRoundId;
+    int? handVersion;
+    List<ChatMessageModel>? fetchedMessages;
+    var receivedRound = false;
+    var ready = false;
+
+    void publishFreshState() {
+      if (ready ||
+          fetchedRoom == null ||
+          !receivedRound ||
+          fetchedHand == null ||
+          fetchedMessages == null) {
+        return;
+      }
+      if (fetchedRoom!.status == 'playing' &&
+          (fetchedRound == null ||
+              fetchedRound!.id != handRoundId ||
+              fetchedRound!.version != handVersion ||
+              fetchedRound!.handCounts[_profile.uid] != fetchedHand!.length)) {
+        return;
+      }
+      ready = true;
+      _syncTimeout?.cancel();
+      _reconnectAttempt = 0;
+      state = state.copyWith(
+        room: fetchedRoom,
+        publicRound: fetchedRound,
+        clearPublicRound: fetchedRound == null,
+        ownHand: fetchedHand,
+        messages: fetchedMessages,
+        connection: RoomConnection.connected,
+        clearError: true,
+      );
+    }
+
+    _syncTimeout = Timer(const Duration(seconds: 22), disconnected);
     _roomSub = bridge.watchRoom(roomId).listen(
       (snap) {
-        if (!snap.exists || snap.data() == null) return;
+        if (!current() || !snap.exists || snap.data() == null) return;
         final room = RoomStateModel.fromMap(roomId, snap.data()!);
-        state = state.copyWith(room: room);
+        fetchedRoom = room;
+        if (ready) state = state.copyWith(room: room);
+        publishFreshState();
       },
-      onError: (Object err) {
-        state = state.copyWith(errorMessage: ArEgStrings.connectionLost);
-      },
+      onError: disconnected,
+      onDone: disconnected,
     );
 
     _roundSub = bridge.watchPublicRound(roomId).listen((snap) {
-      if (!snap.exists || snap.data() == null) {
+      if (!current()) return;
+      final pub = snap.exists && snap.data() != null
+          ? PublicRoundModel.fromMap(snap.data()!)
+          : null;
+      receivedRound = true;
+      fetchedRound = pub;
+      if (!ready) {
+        publishFreshState();
+        return;
+      }
+      if (pub == null) {
         state = state.copyWith(clearPublicRound: true);
         return;
       }
-      final pub = PublicRoundModel.fromMap(snap.data()!);
+      final previous = state.publicRound;
+      if (previous?.id == pub.id && pub.version < previous!.version) return;
       final prevVersion = state.publicRound?.version;
       state = state.copyWith(publicRound: pub);
       if (prevVersion != null && pub.version != prevVersion) {
@@ -352,27 +461,42 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
           _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.yourTurn);
         }
       }
-    });
+    }, onError: disconnected, onDone: disconnected);
 
     _handSub = bridge.watchOwnHand(roomId).listen((snap) {
-      if (!snap.exists || snap.data() == null) {
-        state = state.copyWith(ownHand: const []);
-        return;
-      }
-      final rawCards = (snap.data()!['cards'] as List<dynamic>? ?? [])
+      if (!current()) return;
+      final data = snap.data();
+      final rawCards = (data?['cards'] as List<dynamic>? ?? [])
           .whereType<Map<dynamic, dynamic>>()
           .map((m) => PlayingCardModel.fromMap(Map<String, dynamic>.from(m)))
           .toList();
-      state = state.copyWith(ownHand: rawCards);
-    });
+      fetchedHand = rawCards;
+      handRoundId = data?['roundId'] as String?;
+      handVersion = data?['version'] as int?;
+      if (ready) state = state.copyWith(ownHand: rawCards);
+      publishFreshState();
+    }, onError: disconnected, onDone: disconnected);
 
     _chatSub = bridge.watchRoomMessages(roomId).listen((snap) {
+      if (!current()) return;
       final msgs = snap.docs
           .where((d) => d.data() != null)
           .map((d) => ChatMessageModel.fromMap(d.data()!))
           .toList();
-      state = state.copyWith(messages: msgs);
-    });
+      fetchedMessages = msgs;
+      if (ready) {
+        final knownIds = state.messages.map((message) => message.id).toSet();
+        state = state.copyWith(messages: msgs);
+        for (final message in msgs) {
+          if (message.type == 'reaction' &&
+              message.senderUid != _profile.uid &&
+              !knownIds.contains(message.id)) {
+            _showReaction(message.senderUid, message.text);
+          }
+        }
+      }
+      publishFreshState();
+    }, onError: disconnected, onDone: disconnected);
   }
 
   /// Creates an explicit local café room with realistic Egyptian friends so the full
@@ -386,10 +510,11 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     required String challengeMode,
     required int turnTimerSeconds,
   }) {
-    _cancelSubscriptions();
+    _stopRoomWatch();
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rng = Random();
-    final code = List.generate(6, (_) => alphabet[rng.nextInt(alphabet.length)]).join();
+    final code =
+        List.generate(6, (_) => alphabet[rng.nextInt(alphabet.length)]).join();
     final roomId = 'local_room_${DateTime.now().millisecondsSinceEpoch}';
 
     const botPool = [
@@ -456,7 +581,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
           senderNickname: 'قهوة الشايب',
           senderAvatar: 'system',
           type: 'system',
-          text: '${_profile.nickname} فتح القعدة! الشلة كلها جاهزة على الترابيزة ☕🃏',
+          text:
+              '${_profile.nickname} فتح القعدة! الشلة كلها جاهزة على الترابيزة ☕🃏',
         ),
       ],
     );
@@ -527,7 +653,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     _botTimer?.cancel();
 
     final playerOrder = room.players.map((p) => p.uid).toList();
-    final deck = ShayebDartRulesEngine.shuffleDeck(ShayebDartRulesEngine.makeDeck());
+    final deck =
+        ShayebDartRulesEngine.shuffleDeck(ShayebDartRulesEngine.makeDeck());
 
     _localSecretHands = {
       for (final pid in playerOrder) pid: <PlayingCardModel>[],
@@ -569,7 +696,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     state = state.copyWith(
       room: updatedRoom,
       publicRound: pubRound,
-      ownHand: List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []),
+      ownHand: List<PlayingCardModel>.from(
+          _localSecretHands[_profile.uid] ?? const []),
       bannerNotification: ArEgStrings.initialPairsBanner,
       clearError: true,
       messages: [
@@ -596,9 +724,10 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     if (room == null || pub == null || state.isActionPending) return false;
     if (pub.status != 'playing') return false;
 
-    final allowed =
-        (pub.isInitialPairsPhase && !pub.isInitialPairsConfirmed(_profile.uid)) ||
-            (pub.isResolvingPostDrawPair && pub.pendingPairPlayerId == _profile.uid);
+    final allowed = (pub.isInitialPairsPhase &&
+            !pub.isInitialPairsConfirmed(_profile.uid)) ||
+        (pub.isResolvingPostDrawPair &&
+            pub.pendingPairPlayerId == _profile.uid);
     if (!allowed) {
       state = state.copyWith(errorMessage: 'مش وقت تنزيل أجواز دلوقتي');
       return false;
@@ -666,7 +795,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       return false;
     }
 
-    unawaited(_ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap));
+    unawaited(
+        _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap));
 
     if (state.isOnlineFirebase) {
       state = state.copyWith(isActionPending: true, clearError: true);
@@ -699,7 +829,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     final actorHand = _localSecretHands[actorId] ?? const [];
     ({List<PlayingCardModel> hand, List<PlayingCardModel> discarded}) result;
     try {
-      result = ShayebDartRulesEngine.removeSpecificPair(actorHand, cardIdA, cardIdB);
+      result =
+          ShayebDartRulesEngine.removeSpecificPair(actorHand, cardIdA, cardIdB);
     } on ArgumentError catch (err) {
       if (actorId == _profile.uid) {
         state = state.copyWith(errorMessage: err.message.toString());
@@ -771,7 +902,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
         playerOrder: pub.playerOrder,
         direction: pub.direction,
         handCounts: {
-          for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+          for (final pid in pub.playerOrder)
+            pid: _localSecretHands[pid]!.length,
         },
         finishOrder: finishOrder,
         initialPairsDone: initialDone,
@@ -809,15 +941,17 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     }
 
     // Post-draw manual pair resolution (`RESOLVING_PAIRS`)
-    final active =
-        pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
+    final active = pub.playerOrder
+        .where((pid) => _localSecretHands[pid]!.isNotEmpty)
+        .toList();
     if (ShayebDartRulesEngine.hasResolvablePair(result.hand)) {
       final nextPub = PublicRoundModel(
         id: pub.id,
         playerOrder: pub.playerOrder,
         direction: pub.direction,
         handCounts: {
-          for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+          for (final pid in pub.playerOrder)
+            pid: _localSecretHands[pid]!.length,
         },
         finishOrder: finishOrder,
         initialPairsDone: initialDone,
@@ -831,7 +965,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
         loserId: null,
         discardCount: _localDiscarded.length,
         turnDeadlineMs: room.turnTimerSeconds > 0
-            ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+            ? DateTime.now().millisecondsSinceEpoch +
+                room.turnTimerSeconds * 1000
             : null,
         lastMovePairsRemoved: 1,
         lastMoveActorId: actorId,
@@ -1021,8 +1156,9 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     required String lastMoveActorId,
     required String lastMoveAction,
   }) {
-    final active =
-        pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
+    final active = pub.playerOrder
+        .where((pid) => _localSecretHands[pid]!.isNotEmpty)
+        .toList();
     if (active.length <= 1) {
       final loserId = active.isNotEmpty ? active.first : pub.playerOrder.last;
       if (!finishOrder.contains(loserId)) finishOrder.add(loserId);
@@ -1045,7 +1181,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     final startIdx = (max(0, room.roundNumber - 1)) % pub.playerOrder.length;
     var firstPlayer = active.first;
     for (var k = 0; k < pub.playerOrder.length; k++) {
-      final candidate = pub.playerOrder[(startIdx + k) % pub.playerOrder.length];
+      final candidate =
+          pub.playerOrder[(startIdx + k) % pub.playerOrder.length];
       if (_localSecretHands[candidate]!.isNotEmpty) {
         firstPlayer = candidate;
         break;
@@ -1115,17 +1252,21 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
 
   List<PlayingCardModel> _syncLocalOwnHand(String actorId) {
     if (actorId == _profile.uid) {
-      return List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []);
+      return List<PlayingCardModel>.from(
+          _localSecretHands[_profile.uid] ?? const []);
     }
     final authSet = {
-      for (final c in _localSecretHands[_profile.uid] ?? const <PlayingCardModel>[])
+      for (final c
+          in _localSecretHands[_profile.uid] ?? const <PlayingCardModel>[])
         c.id: c,
     };
-    final preserved = state.ownHand.where((c) => authSet.containsKey(c.id)).toList();
+    final preserved =
+        state.ownHand.where((c) => authSet.containsKey(c.id)).toList();
     if (preserved.length == authSet.length) {
       return preserved;
     }
-    return List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []);
+    return List<PlayingCardModel>.from(
+        _localSecretHands[_profile.uid] ?? const []);
   }
 
   /// Draws a card from the legal target opponent.
@@ -1180,7 +1321,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     );
     if (targetId == null) return;
 
-    final targetHand = List<PlayingCardModel>.from(_localSecretHands[targetId]!);
+    final targetHand =
+        List<PlayingCardModel>.from(_localSecretHands[targetId]!);
     if (cardIndex < 0 || cardIndex >= targetHand.length) return;
 
     final drawnCard = targetHand.removeAt(cardIndex);
@@ -1191,7 +1333,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
 
     final finishOrder = List<String>.from(pub.finishOrder);
     final newlyFinished = <String>[];
-    if (_localSecretHands[targetId]!.isEmpty && !finishOrder.contains(targetId)) {
+    if (_localSecretHands[targetId]!.isEmpty &&
+        !finishOrder.contains(targetId)) {
       finishOrder.add(targetId);
       newlyFinished.add(targetId);
     }
@@ -1205,7 +1348,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
           senderNickname: 'قهوة الشايب',
           senderAvatar: 'system',
           type: 'system',
-          text: '${room.nicknameOf(escapedId)} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
+          text:
+              '${room.nicknameOf(escapedId)} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
         ),
       );
     }
@@ -1219,7 +1363,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
         playerOrder: pub.playerOrder,
         direction: pub.direction,
         handCounts: {
-          for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+          for (final pid in pub.playerOrder)
+            pid: _localSecretHands[pid]!.length,
         },
         finishOrder: finishOrder,
         initialPairsDone: pub.initialPairsDone,
@@ -1233,7 +1378,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
         loserId: null,
         discardCount: _localDiscarded.length,
         turnDeadlineMs: room.turnTimerSeconds > 0
-            ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+            ? DateTime.now().millisecondsSinceEpoch +
+                room.turnTimerSeconds * 1000
             : null,
         lastMovePairsRemoved: 0,
         lastMoveActorId: actorId,
@@ -1257,8 +1403,9 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       return;
     }
 
-    final active =
-        pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
+    final active = pub.playerOrder
+        .where((pid) => _localSecretHands[pid]!.isNotEmpty)
+        .toList();
     if (active.length == 1) {
       final loserId = active.first;
       if (!finishOrder.contains(loserId)) finishOrder.add(loserId);
@@ -1387,7 +1534,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       final candidates = kEgyptianChallengesCatalog
           .where((c) => !_localUsedChallenges.contains(c.id))
           .toList();
-      final pool = candidates.isNotEmpty ? candidates : kEgyptianChallengesCatalog;
+      final pool =
+          candidates.isNotEmpty ? candidates : kEgyptianChallengesCatalog;
       final picked = pool[Random().nextInt(pool.length)];
       _localUsedChallenges.add(picked.id);
       assignedChallenge = ActiveChallengeModel(
@@ -1451,7 +1599,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     final nextOwn = extraDrawnCardForLocal != null
         ? [...state.ownHand, extraDrawnCardForLocal]
         : (actorHandChanged
-            ? List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const [])
+            ? List<PlayingCardModel>.from(
+                _localSecretHands[_profile.uid] ?? const [])
             : _syncLocalOwnHand(lastMoveActorId));
 
     state = state.copyWith(
@@ -1472,7 +1621,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
 
     if (pub.isInitialPairsPhase) {
       final pendingBots = pub.playerOrder
-          .where((pid) => pid != _profile.uid && !pub.initialPairsDone.contains(pid))
+          .where((pid) =>
+              pid != _profile.uid && !pub.initialPairsDone.contains(pid))
           .toList();
       if (pendingBots.isEmpty) return;
       final botId = pendingBots.first;
@@ -1550,7 +1700,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     } else {
       hand.shuffle();
     }
-    unawaited(_ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap));
+    unawaited(
+        _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap));
     state = state.copyWith(ownHand: hand);
   }
 
@@ -1571,7 +1722,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     final room = state.room;
     if (room == null || !state.isOnlineFirebase) return null;
     if (bytes.isEmpty || bytes.length > 2097152) {
-      state = state.copyWith(errorMessage: 'حجم الصورة لازم يكون أقل من ٢ ميجابايت');
+      state = state.copyWith(
+          errorMessage: 'حجم الصورة لازم يكون أقل من ٢ ميجابايت');
       return null;
     }
     final resolvedMime = contentType ?? inferImageMimeType(fileName);
@@ -1597,7 +1749,9 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     final room = state.room;
     final current = room?.activeChallenge;
     if (room == null || current == null) return;
-    await _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.challengeReveal);
+    await _ref
+        .read(soundServiceProvider)
+        .trigger(ShayebSoundEvent.challengeReveal);
 
     if (state.isOnlineFirebase) {
       try {
@@ -1724,15 +1878,7 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     if (cleaned.isEmpty) return;
 
     if (type == 'reaction') {
-      final reactions = Map<String, String>.from(state.activeReactions);
-      reactions[_profile.uid] = cleaned;
-      state = state.copyWith(activeReactions: reactions);
-      Future.delayed(const Duration(seconds: 3), () {
-        if (!mounted) return;
-        final next = Map<String, String>.from(state.activeReactions);
-        next.remove(_profile.uid);
-        state = state.copyWith(activeReactions: next);
-      });
+      _showReaction(_profile.uid, cleaned);
     }
 
     if (state.isOnlineFirebase) {
@@ -1765,16 +1911,28 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     );
   }
 
+  void _showReaction(String uid, String text) {
+    _reactionTimers.remove(uid)?.cancel();
+    state =
+        state.copyWith(activeReactions: {...state.activeReactions, uid: text});
+    _reactionTimers[uid] = Timer(const Duration(seconds: 3), () {
+      _reactionTimers.remove(uid);
+      if (!mounted) return;
+      final next = Map<String, String>.of(state.activeReactions)..remove(uid);
+      state = state.copyWith(activeReactions: next);
+    });
+  }
+
   Future<void> leaveCurrentRoom() async {
     _botTimer?.cancel();
-    final room = state.room;
-    if (room != null && state.isOnlineFirebase) {
+    final roomId = _onlineRoomId;
+    _stopRoomWatch();
+    if (roomId != null && state.connection == RoomConnection.connected) {
       try {
-        await bridge.leaveRoom(room.roomId);
+        await bridge.leaveRoom(roomId).timeout(const Duration(seconds: 8));
       } catch (_) {}
     }
-    _cancelSubscriptions();
-    state = const ActiveGameSessionState();
+    if (mounted) state = const ActiveGameSessionState();
   }
 
   RoomStateModel _copyRoom(
@@ -1805,25 +1963,39 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       scores: scores ?? r.scores,
       losses: losses ?? r.losses,
       firstFinishes: firstFinishes ?? r.firstFinishes,
-      activeChallenge: clearChallenge ? null : (activeChallenge ?? r.activeChallenge),
+      activeChallenge:
+          clearChallenge ? null : (activeChallenge ?? r.activeChallenge),
     );
   }
 
   void _cancelSubscriptions() {
-    _roomSub?.cancel();
-    _roundSub?.cancel();
-    _handSub?.cancel();
-    _chatSub?.cancel();
+    _streamGeneration++;
+    _syncTimeout?.cancel();
+    unawaited(_roomSub?.cancel());
+    unawaited(_roundSub?.cancel());
+    unawaited(_handSub?.cancel());
+    unawaited(_chatSub?.cancel());
     _roomSub = null;
     _roundSub = null;
     _handSub = null;
     _chatSub = null;
   }
 
+  void _stopRoomWatch() {
+    _onlineRoomId = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    for (final timer in _reactionTimers.values) {
+      timer.cancel();
+    }
+    _reactionTimers.clear();
+    _cancelSubscriptions();
+  }
+
   @override
   void dispose() {
     _botTimer?.cancel();
-    _cancelSubscriptions();
+    _stopRoomWatch();
     super.dispose();
   }
 }

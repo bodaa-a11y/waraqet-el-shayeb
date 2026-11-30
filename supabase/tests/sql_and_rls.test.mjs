@@ -61,7 +61,7 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
       );
     `);
 
-    // Execute migrations 1 through 6 in order
+    // Apply the same ordered migrations used by the hosted project.
     const files = fs.readdirSync(migrationsDir)
       .filter((f) => f.endsWith(".sql"))
       .sort();
@@ -70,6 +70,23 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
       const sql = fs.readFileSync(path.join(migrationsDir, f), "utf8");
       await db.exec(sql);
     }
+  });
+
+  test("Edge Function reads are explicit without widening player grants", async () => {
+    const { rows } = await db.query(`
+      select
+        has_table_privilege('service_role', 'public.player_hands', 'SELECT') as can_read_hand,
+        has_table_privilege('service_role', 'public.game_actions', 'SELECT') as can_replay_action,
+        has_table_privilege('service_role', 'public.player_hands', 'UPDATE') as can_write_hand,
+        has_table_privilege('anon', 'public.player_hands', 'SELECT') as anon_can_read_hand,
+        has_table_privilege('authenticated', 'public.game_secrets', 'SELECT') as player_can_read_secrets,
+        relrowsecurity as hand_rls
+      from pg_class where oid = 'public.player_hands'::regclass
+    `);
+    assert.deepEqual(rows[0], {
+      can_read_hand: true, can_replay_action: true, can_write_hand: false,
+      anon_can_read_hand: false, player_can_read_secrets: false, hand_rls: true,
+    });
   });
 
   test("1. Profiles: Can save player profile and enforce nickname rules", async () => {

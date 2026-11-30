@@ -12,6 +12,7 @@ import 'features/lobby/presentation/lobby_screen.dart';
 import 'features/profile/presentation/onboarding_profile_screen.dart';
 import 'features/results/presentation/results_and_challenges_screens.dart';
 import 'features/rooms/presentation/rooms_screens.dart';
+import 'features/rooms/presentation/room_connection_view.dart';
 import 'features/splash/presentation/creative_splash_screen.dart';
 import 'localization/ar_eg_strings.dart';
 import 'theme/shayeb_theme.dart';
@@ -26,7 +27,7 @@ Future<void> _initializeSupabaseIfConfigured() async {
   try {
     await Supabase.initialize(
       url: SupabaseConfig.activeUrl,
-      anonKey: SupabaseConfig.activeAnonKey,
+      publishableKey: SupabaseConfig.activeAnonKey,
       authOptions: const FlutterAuthClientOptions(
         authFlowType: AuthFlowType.implicit,
       ),
@@ -72,7 +73,9 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
     super.initState();
     final effectiveSkipSplash = widget.skipSplash ?? widget.skipOnboarding;
     _stage = effectiveSkipSplash
-        ? (widget.skipOnboarding ? AppRouteStage.home : AppRouteStage.onboarding)
+        ? (widget.skipOnboarding
+            ? AppRouteStage.home
+            : AppRouteStage.onboarding)
         : AppRouteStage.splash;
     Future.microtask(() {
       ref.read(playerProfileProvider.notifier).loadSavedPreferences();
@@ -115,14 +118,31 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
           duration: const Duration(milliseconds: 450),
           child: KeyedSubtree(
             key: ValueKey(_stage == AppRouteStage.splash ? 'splash' : 'main'),
-            child: _buildActiveScreen(innerContext, session),
+            child: _stage == AppRouteStage.activeRoom &&
+                    session.isOnlineFirebase
+                ? RoomConnectionView(
+                    connection: session.connection,
+                    hasSnapshot: session.room != null,
+                    onRetry: ref
+                        .read(activeGameSessionProvider.notifier)
+                        .retryRoomConnection,
+                    onLeave: () async {
+                      await ref
+                          .read(activeGameSessionProvider.notifier)
+                          .leaveCurrentRoom();
+                      if (mounted) setState(() => _stage = AppRouteStage.home);
+                    },
+                    child: _buildActiveScreen(innerContext, session),
+                  )
+                : _buildActiveScreen(innerContext, session),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildActiveScreen(BuildContext context, ActiveGameSessionState session) {
+  Widget _buildActiveScreen(
+      BuildContext context, ActiveGameSessionState session) {
     final profile = ref.watch(playerProfileProvider);
     if (_stage == AppRouteStage.splash) {
       return CreativeSplashScreen(
@@ -167,7 +187,8 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
         );
       case AppRouteStage.createRoom:
         return CreateRoomScreen(
-          onRoomCreated: (_) => setState(() => _stage = AppRouteStage.activeRoom),
+          onRoomCreated: (_) =>
+              setState(() => _stage = AppRouteStage.activeRoom),
           onBack: () => setState(() => _stage = AppRouteStage.home),
         );
       case AppRouteStage.joinByCode:
@@ -177,8 +198,10 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
         );
       case AppRouteStage.publicRooms:
         return PublicRoomsScreen(
-          onJoinRoomId: (_) => setState(() => _stage = AppRouteStage.activeRoom),
-          onCreateInstead: () => setState(() => _stage = AppRouteStage.createRoom),
+          onJoinRoomId: (_) =>
+              setState(() => _stage = AppRouteStage.activeRoom),
+          onCreateInstead: () =>
+              setState(() => _stage = AppRouteStage.createRoom),
           onBack: () => setState(() => _stage = AppRouteStage.home),
         );
       case AppRouteStage.howToPlay:
@@ -192,8 +215,10 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
       case AppRouteStage.settings:
         return SettingsScreen(
           onBack: () => setState(() => _stage = AppRouteStage.home),
-          onEditProfile: () => setState(() => _stage = AppRouteStage.onboarding),
-          onOpenHowToPlay: () => setState(() => _stage = AppRouteStage.howToPlay),
+          onEditProfile: () =>
+              setState(() => _stage = AppRouteStage.onboarding),
+          onOpenHowToPlay: () =>
+              setState(() => _stage = AppRouteStage.howToPlay),
         );
       case AppRouteStage.home:
       case AppRouteStage.activeRoom:
@@ -219,11 +244,13 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
               setState(() => _stage = AppRouteStage.activeRoom);
             }
           },
-          onOpenHowToPlay: () => setState(() => _stage = AppRouteStage.howToPlay),
+          onOpenHowToPlay: () =>
+              setState(() => _stage = AppRouteStage.howToPlay),
           onOpenChallenges: () =>
               setState(() => _stage = AppRouteStage.challengesLibrary),
           onOpenSettings: () => setState(() => _stage = AppRouteStage.settings),
-          onEditProfile: () => setState(() => _stage = AppRouteStage.onboarding),
+          onEditProfile: () =>
+              setState(() => _stage = AppRouteStage.onboarding),
         );
     }
   }

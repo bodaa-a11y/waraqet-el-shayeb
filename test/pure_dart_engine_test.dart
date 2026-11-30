@@ -1,11 +1,13 @@
+import 'package:flutter_test/flutter_test.dart';
+
 import 'dart:io';
 import 'dart:math';
-import '../lib/features/cards/domain/playing_card.dart';
-import '../lib/features/challenges/domain/challenge_model.dart';
-import '../lib/features/game/animations/game_animation_coordinator.dart';
-import '../lib/features/game/domain/dart_rules_engine.dart';
-import '../lib/features/game/domain/room_models.dart';
-import '../lib/localization/ar_eg_strings.dart';
+import 'package:el_shayeb_online/features/cards/domain/playing_card.dart';
+import 'package:el_shayeb_online/features/challenges/domain/challenge_model.dart';
+import 'package:el_shayeb_online/features/game/animations/game_animation_coordinator.dart';
+import 'package:el_shayeb_online/features/game/domain/dart_rules_engine.dart';
+import 'package:el_shayeb_online/features/game/domain/room_models.dart';
+import 'package:el_shayeb_online/localization/ar_eg_strings.dart';
 
 void _expect(bool condition, String description) {
   if (!condition) {
@@ -13,44 +15,53 @@ void _expect(bool condition, String description) {
   }
 }
 
-void main() {
-  print('TAP version 13');
-
+void _verifyEngineAndAssets() {
   // 1. 49-card deck and single King of Hearts
   final deck = ShayebDartRulesEngine.makeDeck();
   _expect(deck.length == 49, 'Deck must have 49 cards');
-  _expect(deck.map((c) => c.id).toSet().length == 49, 'All 49 cards must be unique');
+  _expect(deck.map((c) => c.id).toSet().length == 49,
+      'All 49 cards must be unique');
   final kings = deck.where((c) => c.isElShayeb).toList();
-  _expect(kings.length == 1 && kings.first.suit == CardSuit.hearts, 'Only King of Hearts remains');
-  print('ok 1 - Dart deck has 49 unique cards and only King of Hearts');
+  _expect(kings.length == 1 && kings.first.suit == CardSuit.hearts,
+      'Only King of Hearts remains');
 
   // 2. Manual pair resolution (4-of-a-kind requires 2 separate manual removes; El Shayeb preserved)
   final sevens = deck.where((c) => c.rank == '7').toList();
   final nineSpades = deck.firstWhere((c) => c.id == '9:spades');
   final hand4 = [...sevens, nineSpades, kings.first];
-  _expect(ShayebDartRulesEngine.hasResolvablePair(hand4), 'Hand with 4 sevens has resolvable pair');
-  _expect(!ShayebDartRulesEngine.isValidManualPair(kings.first, sevens.first), 'King is never valid in a pair');
-  _expect(!ShayebDartRulesEngine.isValidManualPair(sevens.first, nineSpades), 'Mismatched ranks rejected');
-  _expect(!ShayebDartRulesEngine.isValidManualPair(sevens.first, sevens.first), 'Duplicate card rejected');
+  _expect(ShayebDartRulesEngine.hasResolvablePair(hand4),
+      'Hand with 4 sevens has resolvable pair');
+  _expect(!ShayebDartRulesEngine.isValidManualPair(kings.first, sevens.first),
+      'King is never valid in a pair');
+  _expect(!ShayebDartRulesEngine.isValidManualPair(sevens.first, nineSpades),
+      'Mismatched ranks rejected');
+  _expect(!ShayebDartRulesEngine.isValidManualPair(sevens.first, sevens.first),
+      'Duplicate card rejected');
 
-  final step1 = ShayebDartRulesEngine.removeSpecificPair(hand4, sevens[0].id, sevens[1].id);
-  _expect(step1.hand.length == 4, 'First manual discard removes only 2 of 4 sevens');
-  _expect(ShayebDartRulesEngine.hasResolvablePair(step1.hand), 'Remaining two 7s still require second discard');
+  final step1 = ShayebDartRulesEngine.removeSpecificPair(
+      hand4, sevens[0].id, sevens[1].id);
+  _expect(step1.hand.length == 4,
+      'First manual discard removes only 2 of 4 sevens');
+  _expect(ShayebDartRulesEngine.hasResolvablePair(step1.hand),
+      'Remaining two 7s still require second discard');
 
-  final step2 = ShayebDartRulesEngine.removeSpecificPair(step1.hand, sevens[2].id, sevens[3].id);
+  final step2 = ShayebDartRulesEngine.removeSpecificPair(
+      step1.hand, sevens[2].id, sevens[3].id);
   _expect(step2.hand.length == 2, 'Second manual discard leaves 9S + KH');
-  _expect(!ShayebDartRulesEngine.hasResolvablePair(step2.hand), 'No pairs remain after 2 discards');
+  _expect(!ShayebDartRulesEngine.hasResolvablePair(step2.hand),
+      'No pairs remain after 2 discards');
   _expect(step2.hand.any((c) => c.isElShayeb), 'El Shayeb remains untouched');
 
   final resolved = ShayebDartRulesEngine.resolvePairs([...sevens, kings.first]);
-  _expect(resolved.pairCount == 2, 'resolvePairs compatibility helper works too');
-  print('ok 2 - Dart manual pair validation & 4-of-a-kind two-step removal verified');
+  _expect(
+      resolved.pairCount == 2, 'resolvePairs compatibility helper works too');
 
   // 3. Round scoring and deterministic tie-breaking
   final pts = ShayebDartRulesEngine.roundPoints(['p1', 'p2', 'p3', 'p4']);
-  _expect(pts['p1'] == 3 && pts['p2'] == 2 && pts['p3'] == 1 && pts['p4'] == 0, 'N-1..0 points');
+  _expect(pts['p1'] == 3 && pts['p2'] == 2 && pts['p3'] == 1 && pts['p4'] == 0,
+      'N-1..0 points');
 
-  final room = RoomStateModel(
+  const room = RoomStateModel(
     roomId: 'r1',
     code: 'SH7K29',
     title: 'قعدة الصحاب',
@@ -63,32 +74,49 @@ void main() {
     turnTimerSeconds: 45,
     status: 'finished',
     roundNumber: 3,
-    players: const [
-      RoomPlayerModel(uid: 'u1', nickname: 'أحمد', avatarId: 'avatar_1', seat: 0, ready: true),
-      RoomPlayerModel(uid: 'u2', nickname: 'كريم', avatarId: 'avatar_2', seat: 1, ready: true),
-      RoomPlayerModel(uid: 'u3', nickname: 'يوسف', avatarId: 'avatar_3', seat: 2, ready: true),
+    players: [
+      RoomPlayerModel(
+          uid: 'u1',
+          nickname: 'أحمد',
+          avatarId: 'avatar_1',
+          seat: 0,
+          ready: true),
+      RoomPlayerModel(
+          uid: 'u2',
+          nickname: 'كريم',
+          avatarId: 'avatar_2',
+          seat: 1,
+          ready: true),
+      RoomPlayerModel(
+          uid: 'u3',
+          nickname: 'يوسف',
+          avatarId: 'avatar_3',
+          seat: 2,
+          ready: true),
     ],
-    scores: const {'u1': 4, 'u2': 4, 'u3': 1},
-    losses: const {'u1': 1, 'u2': 0, 'u3': 2},
-    firstFinishes: const {'u1': 2, 'u2': 1, 'u3': 0},
+    scores: {'u1': 4, 'u2': 4, 'u3': 1},
+    losses: {'u1': 1, 'u2': 0, 'u3': 2},
+    firstFinishes: {'u1': 2, 'u2': 1, 'u3': 0},
   );
   final standings = MatchStandingRow.computeFromRoom(room);
-  _expect(standings.first.uid == 'u2' && standings.first.placement == 1, 'Tie-break favors fewer losses');
-  print('ok 3 - Dart round points and deterministic tie-breaking verified');
+  _expect(standings.first.uid == 'u2' && standings.first.placement == 1,
+      'Tie-break favors fewer losses');
 
   // 4. Nickname validation & anti-impersonation
   _expect(PlayerProfile.validateNickname('أ') != null, 'Rejects 1-char name');
-  _expect(PlayerProfile.validateNickname('النظام') != null, 'Rejects system impersonation');
-  _expect(PlayerProfile.validateNickname('Admin') != null, 'Rejects Admin impersonation');
-  _expect(PlayerProfile.validateNickname('المعلم رضا') == null, 'Accepts valid Egyptian Arabic name');
-  print('ok 4 - Dart nickname validation and anti-impersonation verified');
+  _expect(PlayerProfile.validateNickname('النظام') != null,
+      'Rejects system impersonation');
+  _expect(PlayerProfile.validateNickname('Admin') != null,
+      'Rejects Admin impersonation');
+  _expect(PlayerProfile.validateNickname('المعلم رضا') == null,
+      'Accepts valid Egyptian Arabic name');
 
   // 5. 30 Egyptian challenges catalog & Arabic localization strings
   _expect(kEgyptianChallengesCatalog.length == 30, 'Exactly 30 challenges');
-  _expect(kEgyptianChallengesCatalog.map((c) => c.id).toSet().length == 30, '30 unique challenge IDs');
+  _expect(kEgyptianChallengesCatalog.map((c) => c.id).toSet().length == 30,
+      '30 unique challenge IDs');
   _expect(ArEgStrings.gameTitle == 'ورقة الشايب', 'Arabic title verified');
   _expect(ArEgStrings.avatars.length == 8, '8 Egyptian café avatars defined');
-  print('ok 5 - Dart 30 Egyptian challenges catalog and RTL localization verified');
 
   // 6. Serialization & Data Contract Compatibility between Cloud Functions JSON and Dart Models
   final sampleRoomJson = <String, dynamic>{
@@ -104,8 +132,22 @@ void main() {
     'status': 'playing',
     'roundNumber': 1,
     'players': [
-      {'uid': 'u1', 'nickname': 'أحمد', 'avatarId': 'avatar_1', 'seat': 0, 'ready': true, 'isConnected': true},
-      {'uid': 'u2', 'nickname': 'محمود', 'avatarId': 'avatar_2', 'seat': 1, 'ready': true, 'isConnected': true},
+      {
+        'uid': 'u1',
+        'nickname': 'أحمد',
+        'avatarId': 'avatar_1',
+        'seat': 0,
+        'ready': true,
+        'isConnected': true
+      },
+      {
+        'uid': 'u2',
+        'nickname': 'محمود',
+        'avatarId': 'avatar_2',
+        'seat': 1,
+        'ready': true,
+        'isConnected': true
+      },
     ],
     'scores': {'u1': 3, 'u2': 1},
     'losses': {'u1': 0, 'u2': 1},
@@ -128,8 +170,10 @@ void main() {
     },
   };
   final parsedRoom = RoomStateModel.fromMap('room_123', sampleRoomJson);
-  _expect(parsedRoom.code == 'SH7K29' && parsedRoom.players.length == 2, 'RoomStateModel parsed');
-  _expect(parsedRoom.activeChallenge?.challenge.id == 'ch_01', 'ActiveChallengeModel parsed');
+  _expect(parsedRoom.code == 'SH7K29' && parsedRoom.players.length == 2,
+      'RoomStateModel parsed');
+  _expect(parsedRoom.activeChallenge?.challenge.id == 'ch_01',
+      'ActiveChallengeModel parsed');
 
   final samplePublicRoundJson = <String, dynamic>{
     'id': 'round_1',
@@ -154,30 +198,33 @@ void main() {
     },
   };
   final parsedPub = PublicRoundModel.fromMap(samplePublicRoundJson);
-  _expect(parsedPub.currentPlayerId == 'u1' && parsedPub.drawTargetId == 'u2', 'PublicRoundModel parsed');
+  _expect(parsedPub.currentPlayerId == 'u1' && parsedPub.drawTargetId == 'u2',
+      'PublicRoundModel parsed');
   _expect(parsedPub.lastMovePairsRemoved == 1, 'LastMove parsed');
-  print('ok 6 - Dart-to-Cloud-Functions JSON data contracts verified');
 
   // 7. 100 full simulated rounds in Dart across 2-6 players using manual-pair phasing
   for (var iter = 0; iter < 100; iter++) {
     final playerCount = (iter % 5) + 2;
     final playerOrder = List.generate(playerCount, (i) => 'p$i');
     final direction = iter.isEven ? 'clockwise' : 'counterclockwise';
-    final shuffled = ShayebDartRulesEngine.shuffleDeck(ShayebDartRulesEngine.makeDeck());
+    final shuffled =
+        ShayebDartRulesEngine.shuffleDeck(ShayebDartRulesEngine.makeDeck());
     final hands = <String, List<PlayingCardModel>>{
       for (final p in playerOrder) p: <PlayingCardModel>[],
     };
     for (var i = 0; i < shuffled.length; i++) {
       hands[playerOrder[i % playerCount]]!.add(shuffled[i]);
     }
-    _expect(hands.values.fold<int>(0, (s, h) => s + h.length) == 49, 'All 49 cards dealt intact');
+    _expect(hands.values.fold<int>(0, (s, h) => s + h.length) == 49,
+        'All 49 cards dealt intact');
 
     var discardedCount = 0;
     final finishOrder = <String>[];
     for (final p in playerOrder) {
       while (ShayebDartRulesEngine.hasResolvablePair(hands[p]!)) {
         final pair = ShayebDartRulesEngine.findFirstPair(hands[p]!)!;
-        final r = ShayebDartRulesEngine.removeSpecificPair(hands[p]!, pair.$1, pair.$2);
+        final r = ShayebDartRulesEngine.removeSpecificPair(
+            hands[p]!, pair.$1, pair.$2);
         hands[p] = r.hand;
         discardedCount += r.discarded.length;
       }
@@ -201,7 +248,8 @@ void main() {
       // Post-draw RESOLVING_PAIRS phase: manual removal of newly created pair
       while (ShayebDartRulesEngine.hasResolvablePair(hands[currentTurn]!)) {
         final pair = ShayebDartRulesEngine.findFirstPair(hands[currentTurn]!)!;
-        final r = ShayebDartRulesEngine.removeSpecificPair(hands[currentTurn]!, pair.$1, pair.$2);
+        final r = ShayebDartRulesEngine.removeSpecificPair(
+            hands[currentTurn]!, pair.$1, pair.$2);
         hands[currentTurn] = r.hand;
         discardedCount += r.discarded.length;
       }
@@ -224,11 +272,12 @@ void main() {
     _expect(active.length == 1, 'Exactly one loser remains');
     final loser = active.first;
     if (!finishOrder.contains(loser)) finishOrder.add(loser);
-    _expect(hands[loser]!.length == 1 && hands[loser]!.first.isElShayeb, 'Loser holds El Shayeb');
+    _expect(hands[loser]!.length == 1 && hands[loser]!.first.isElShayeb,
+        'Loser holds El Shayeb');
     _expect(discardedCount == 48, 'All 48 non-King cards discarded as pairs');
-    _expect(finishOrder.length == playerCount, 'All players ranked in finishOrder');
+    _expect(
+        finishOrder.length == playerCount, 'All players ranked in finishOrder');
   }
-  print('ok 7 - 100 complete Dart manual-pair rounds simulated across 2-6 players');
 
   // 8. Verify all 16 synthesized WAV sound assets exist, have valid headers, and use soft acoustic peaks (<= 0.25)
   const expectedWavFiles = [
@@ -249,7 +298,7 @@ void main() {
     'room_joined.wav',
     'match_completed.wav',
   ];
-  final projectRoot = File(Platform.script.toFilePath()).parent.parent;
+  final projectRoot = Directory.current;
   for (final wavName in expectedWavFiles) {
     final wavFile = File('${projectRoot.path}/assets/sounds/$wavName');
     _expect(wavFile.existsSync(), 'Missing sound asset: $wavName');
@@ -257,7 +306,8 @@ void main() {
     _expect(bytes.length > 44, 'WAV file too small: $wavName');
     final riff = String.fromCharCodes(bytes.sublist(0, 4));
     final wave = String.fromCharCodes(bytes.sublist(8, 12));
-    _expect(riff == 'RIFF' && wave == 'WAVE', 'Invalid RIFF/WAVE header in $wavName');
+    _expect(riff == 'RIFF' && wave == 'WAVE',
+        'Invalid RIFF/WAVE header in $wavName');
 
     // Inspect 16-bit PCM peak amplitude to guarantee soft audio (peak <= 0.25)
     var pos = 12;
@@ -280,9 +330,9 @@ void main() {
       }
       pos = dataStart + chunkSize + (chunkSize.isOdd ? 1 : 0);
     }
-    _expect(peakNorm > 0.0 && peakNorm <= 0.25, 'Sound peak out of soft bounds in $wavName: $peakNorm');
+    _expect(peakNorm > 0.0 && peakNorm <= 0.25,
+        'Sound peak out of soft bounds in $wavName: $peakNorm');
   }
-  print('ok 8 - All 16 soft acoustic WAV sound assets verified (RIFF/WAVE & peak <= 0.25)');
 
   // 9. Verify Dual Theme ('قهوة البلد' / 'ليالي النيل') background & avatar JPEG assets
   const expectedJpgAssets = [
@@ -305,7 +355,6 @@ void main() {
       'Invalid JPEG magic header in $relPath',
     );
   }
-  print('ok 9 - All 8 Dual Theme (قهوة البلد / ليالي النيل) & Avatar JPEG assets verified');
 
   // 10. Verify GameAnimationCoordinator event derivation, deduplication, reconnect no-replay, and avatar motion states
   final coordinator = GameAnimationCoordinator();
@@ -327,7 +376,8 @@ void main() {
     localPlayerUid: 'u1',
   );
   _expect(
-    initialEvents.any((e) => e.type == GameAnimationEventType.roundShuffleAndDeal),
+    initialEvents
+        .any((e) => e.type == GameAnimationEventType.roundShuffleAndDeal),
     'Turn 0 triggers roundShuffleAndDeal',
   );
   _expect(
@@ -341,7 +391,8 @@ void main() {
     publicRound: round1Turn0,
     localPlayerUid: 'u1',
   );
-  _expect(duplicateEvents.isEmpty, 'Duplicate Firestore snapshot must emit 0 animation events');
+  _expect(duplicateEvents.isEmpty,
+      'Duplicate Firestore snapshot must emit 0 animation events');
 
   // Card drawn + Pair matched on Turn 1
   final round1Turn1 = PublicRoundModel.fromMap({
@@ -369,11 +420,13 @@ void main() {
     localPlayerUid: 'u1',
   );
   _expect(
-    turn1Events.any((e) => e.type == GameAnimationEventType.cardDrawn && e.actorUid == 'u1'),
+    turn1Events.any((e) =>
+        e.type == GameAnimationEventType.cardDrawn && e.actorUid == 'u1'),
     'Turn 1 emits cardDrawn event',
   );
   _expect(
-    turn1Events.any((e) => e.type == GameAnimationEventType.pairMatched && e.pairsRemoved == 1),
+    turn1Events.any((e) =>
+        e.type == GameAnimationEventType.pairMatched && e.pairsRemoved == 1),
     'Turn 1 emits pairMatched event',
   );
 
@@ -397,7 +450,8 @@ void main() {
     localPlayerUid: 'u1',
   );
   _expect(
-    !reconnectEvents.any((e) => e.type == GameAnimationEventType.roundShuffleAndDeal),
+    !reconnectEvents
+        .any((e) => e.type == GameAnimationEventType.roundShuffleAndDeal),
     'Mid-round reconnect at turnNumber=5 must NOT replay roundShuffleAndDeal',
   );
 
@@ -421,7 +475,9 @@ void main() {
     localPlayerUid: 'u2',
   );
   _expect(
-    roundEndEvents.any((e) => e.type == GameAnimationEventType.kingRevealCinematic && e.loserUid == 'u2'),
+    roundEndEvents.any((e) =>
+        e.type == GameAnimationEventType.kingRevealCinematic &&
+        e.loserUid == 'u2'),
     'Round completion emits kingRevealCinematic',
   );
   _expect(
@@ -437,8 +493,22 @@ void main() {
   final disconnectedRoom = RoomStateModel.fromMap('room_123', {
     ...sampleRoomJson,
     'players': [
-      {'uid': 'u1', 'nickname': 'أحمد', 'avatarId': 'avatar_1', 'seat': 0, 'ready': true, 'isConnected': false},
-      {'uid': 'u2', 'nickname': 'محمود', 'avatarId': 'avatar_2', 'seat': 1, 'ready': true, 'isConnected': true},
+      {
+        'uid': 'u1',
+        'nickname': 'أحمد',
+        'avatarId': 'avatar_1',
+        'seat': 0,
+        'ready': true,
+        'isConnected': false
+      },
+      {
+        'uid': 'u2',
+        'nickname': 'محمود',
+        'avatarId': 'avatar_2',
+        'seat': 1,
+        'ready': true,
+        'isConnected': true
+      },
     ],
   });
   _expect(
@@ -505,7 +575,6 @@ void main() {
         AvatarMotionState.pairMatched,
     'Player who just matched a pair resolves to AvatarMotionState.pairMatched',
   );
-  print('ok 10 - GameAnimationCoordinator event derivation, deduplication, reconnect guard & 8 avatar states verified');
 
   // 11. Verify «ورقة الشايب» PNG logo, Android launcher icons across 5 densities, & Manifest
   const pngPaths = <String>[
@@ -539,8 +608,12 @@ void main() {
   final manifestFile = File('android/app/src/main/AndroidManifest.xml');
   _expect(manifestFile.existsSync(), 'AndroidManifest.xml must exist');
   final manifestText = manifestFile.readAsStringSync();
-  _expect(manifestText.contains('android:label="ورقة الشايب"'), 'Manifest label is ورقة الشايب');
-  _expect(manifestText.contains('android.permission.INTERNET'), 'Manifest includes INTERNET permission');
-  print('ok 11 - Mobile PNG logo, Android 5-density launcher icons & Manifest verified');
-  print('1..11');
+  _expect(manifestText.contains('android:label="ورقة الشايب"'),
+      'Manifest label is ورقة الشايب');
+  _expect(manifestText.contains('android.permission.INTERNET'),
+      'Manifest includes INTERNET permission');
+}
+
+void main() {
+  test('engine and packaged asset invariants', _verifyEngineAndAssets);
 }

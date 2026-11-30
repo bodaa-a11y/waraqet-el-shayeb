@@ -21,11 +21,12 @@ void main() {
       expect(kings.first.suit, CardSuit.hearts);
     });
 
-    test('Pair resolution removes pairs and 4-of-a-kind while preserving El Shayeb', () {
-      final sevens = ShayebDartRulesEngine.makeDeck()
-          .where((c) => c.rank == '7')
-          .toList();
-      final shayeb = const PlayingCardModel(
+    test(
+        'Pair resolution removes pairs and 4-of-a-kind while preserving El Shayeb',
+        () {
+      final sevens =
+          ShayebDartRulesEngine.makeDeck().where((c) => c.rank == '7').toList();
+      const shayeb = PlayingCardModel(
         id: 'K:hearts',
         rank: 'K',
         suit: CardSuit.hearts,
@@ -37,11 +38,13 @@ void main() {
       expect(result.hand.first.isElShayeb, isTrue);
     });
 
-    test('Round scoring awards N-1 down to 0 and deterministic tie-breaking works', () {
+    test(
+        'Round scoring awards N-1 down to 0 and deterministic tie-breaking works',
+        () {
       final pts = ShayebDartRulesEngine.roundPoints(['u1', 'u2', 'u3', 'u4']);
       expect(pts, {'u1': 3, 'u2': 2, 'u3': 1, 'u4': 0});
 
-      final room = RoomStateModel(
+      const room = RoomStateModel(
         roomId: 'r1',
         code: 'SH7K29',
         title: 'قعدة الصحاب',
@@ -54,14 +57,29 @@ void main() {
         turnTimerSeconds: 45,
         status: 'finished',
         roundNumber: 3,
-        players: const [
-          RoomPlayerModel(uid: 'u1', nickname: 'أحمد', avatarId: 'avatar_1', seat: 0, ready: true),
-          RoomPlayerModel(uid: 'u2', nickname: 'كريم', avatarId: 'avatar_2', seat: 1, ready: true),
-          RoomPlayerModel(uid: 'u3', nickname: 'يوسف', avatarId: 'avatar_3', seat: 2, ready: true),
+        players: [
+          RoomPlayerModel(
+              uid: 'u1',
+              nickname: 'أحمد',
+              avatarId: 'avatar_1',
+              seat: 0,
+              ready: true),
+          RoomPlayerModel(
+              uid: 'u2',
+              nickname: 'كريم',
+              avatarId: 'avatar_2',
+              seat: 1,
+              ready: true),
+          RoomPlayerModel(
+              uid: 'u3',
+              nickname: 'يوسف',
+              avatarId: 'avatar_3',
+              seat: 2,
+              ready: true),
         ],
-        scores: const {'u1': 4, 'u2': 4, 'u3': 1},
-        losses: const {'u1': 1, 'u2': 0, 'u3': 2},
-        firstFinishes: const {'u1': 2, 'u2': 1, 'u3': 0},
+        scores: {'u1': 4, 'u2': 4, 'u3': 1},
+        losses: {'u1': 1, 'u2': 0, 'u3': 2},
+        firstFinishes: {'u1': 2, 'u2': 1, 'u3': 0},
       );
 
       final standings = MatchStandingRow.computeFromRoom(room);
@@ -72,7 +90,9 @@ void main() {
       expect(standings[2].uid, 'u3');
     });
 
-    test('Nickname validation enforces length, strips HTML, and blocks system impersonation', () {
+    test(
+        'Nickname validation enforces length, strips HTML, and blocks system impersonation',
+        () {
       expect(PlayerProfile.validateNickname('أ'), isNotNull);
       expect(PlayerProfile.validateNickname('النظام'), isNotNull);
       expect(PlayerProfile.validateNickname('Admin'), isNotNull);
@@ -86,7 +106,8 @@ void main() {
   });
 
   group('El Shayeb Widgets & RTL UI Flow Tests', () {
-    testWidgets('Face-down card never leaks hidden card rank or suit in semantics or text',
+    testWidgets(
+        'Face-down card never leaks hidden card rank or suit in semantics or text',
         (tester) async {
       const secretKing = PlayingCardModel(
         id: 'K:hearts',
@@ -109,7 +130,8 @@ void main() {
       expect(find.text('K'), findsNothing);
     });
 
-    testWidgets('Full Egyptian RTL flow: Home -> Instant Café Room -> Lobby -> Start Game Table',
+    testWidgets(
+        'Full Egyptian RTL flow: Home -> Instant Café Room -> Lobby -> Start Game Table',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -145,7 +167,8 @@ void main() {
       expect(find.textContaining('الجولة 1'), findsOneWidget);
     });
 
-    testWidgets('CreativeSplashScreen displays ورقة الشايب and completes cleanly',
+    testWidgets(
+        'CreativeSplashScreen displays ورقة الشايب and completes cleanly',
         (tester) async {
       var done = false;
       await tester.pumpWidget(
@@ -163,7 +186,8 @@ void main() {
       expect(done, isTrue);
     });
 
-    testWidgets('Wide 1280x800 Figma table renders opponent ring and tip bar without overflow',
+    testWidgets(
+        'Wide 1280x800 Figma table renders opponent ring and tip bar without overflow',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
