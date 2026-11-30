@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 310" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="wood" cx=".35" cy=".24" r=".83"><stop stop-color="#a46b50"/><stop offset=".66" stop-color="#774733"/><stop offset="1" stop-color="#593326"/></radialGradient>
+    <radialGradient id="felt" cx=".47" cy=".38" r=".63"><stop stop-color="#653047"/><stop offset=".7" stop-color="#55263b"/><stop offset="1" stop-color="#492031"/></radialGradient>
+    <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#80503c"/><stop offset="1" stop-color="#2f1c1b"/></linearGradient>
+    <clipPath id="rim"><ellipse cx="200" cy="144" rx="191" ry="132"/></clipPath>
+  </defs>
+  <ellipse cx="200" cy="163" rx="195" ry="136" fill="#180d11" opacity=".50"/>
+  <ellipse cx="200" cy="153" rx="193" ry="134" fill="url(#edge)" stroke="#2d161a" stroke-width="2"/>
+  <ellipse cx="200" cy="144" rx="192" ry="132" fill="url(#wood)" stroke="#bb8162" stroke-width="1.6"/>
+  <g clip-path="url(#rim)" fill="none" stroke="#e1a480" stroke-width="1" opacity=".24">
+    <path d="M-15 42C82-5 217 33 415 16M-16 51C110 3 250 35 415 25M-21 65C115 19 246 43 414 38M-14 75C124 38 242 49 417 52M-22 84C145 54 259 68 424 65M-18 107C129 76 264 78 419 78M-20 138C105 103 290 104 422 93M-29 173C123 140 264 140 422 126M-29 202C122 175 253 174 424 148M-22 217C97 196 221 190 423 168M-11 235C137 219 279 208 425 185M-18 255C142 240 258 223 421 209M-9 274C159 257 281 246 420 222M-12 289C122 275 285 260 420 235"/>
+  </g>
+  <ellipse cx="200" cy="144" rx="174" ry="114" fill="#3d211e" stroke="#d59b73" stroke-width=".9"/>
+  <ellipse cx="200" cy="144" rx="170" ry="111" fill="url(#felt)" stroke="#29151b" stroke-width="1.1"/>
+  <ellipse cx="200" cy="144" rx="157" ry="101" fill="none" stroke="#d3a07f" stroke-width=".8" opacity=".5"/>
+  <path d="m200 56 3 3-3 3-3-3Zm0 171 3 3-3 3-3-3ZM54 141l3 3-3 3-3-3Zm292 0 3 3-3 3-3-3Z" fill="#ce997a" opacity=".66"/>
+</svg>

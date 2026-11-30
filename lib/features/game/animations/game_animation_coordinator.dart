@@ -2,10 +2,10 @@ import '../domain/room_models.dart';
 
 /// User-configurable visual & motion effects quality tiers (Section 18).
 enum GameEffectsQuality {
-  full('full', 'مؤثرات سينمائية كاملة ✨'),
-  balanced('balanced', 'مؤثرات متوازنة (مستحسن) ⚡'),
-  reduced('reduced', 'مؤثرات خفيفة للأجهزة الضعيفة 📱'),
-  minimal('minimal', 'إيقاف الأنيميشن غير الضروري 🚫');
+  full('full', 'مؤثرات سينمائية كاملة '),
+  balanced('balanced', 'مؤثرات متوازنة (مستحسن) '),
+  reduced('reduced', 'مؤثرات خفيفة للأجهزة الضعيفة '),
+  minimal('minimal', 'إيقاف الأنيميشن غير الضروري ');
 
   const GameEffectsQuality(this.key, this.arabicLabel);
   final String key;
@@ -105,7 +105,8 @@ class GameAnimationCoordinator {
   String? _lastSyncedRoundId;
   int? _lastSyncedVersion;
 
-  Set<String> get processedEventIds => Set<String>.unmodifiable(_processedEventIds);
+  Set<String> get processedEventIds =>
+      Set<String>.unmodifiable(_processedEventIds);
 
   void reset() {
     _processedEventIds.clear();
@@ -133,7 +134,8 @@ class GameAnimationCoordinator {
 
     // Reconnection guard: if we attach to a round that is already past turn 0,
     // record the round deal event as already seen so we don't replay the deal animation.
-    final dealEventId = '${room.roomId}:${publicRound.id}:deal_r${room.roundNumber}';
+    final dealEventId =
+        '${room.roomId}:${publicRound.id}:deal_r${room.roundNumber}';
     if (isFirstSnapshotForRound && publicRound.turnNumber > 0) {
       _processedEventIds.add(dealEventId);
     }
@@ -204,7 +206,8 @@ class GameAnimationCoordinator {
     }
 
     // 3. Turn ownership highlight event
-    if (publicRound.status == 'playing' && publicRound.currentPlayerId != null) {
+    if (publicRound.status == 'playing' &&
+        publicRound.currentPlayerId != null) {
       final turnEventId =
           '${room.roomId}:${publicRound.id}:turn_v${publicRound.version}_${publicRound.currentPlayerId}';
       if (_markIfNew(turnEventId)) {
@@ -245,7 +248,8 @@ class GameAnimationCoordinator {
         );
 
         if (publicRound.loserId == localPlayerUid) {
-          final defeatId = '${room.roomId}:${publicRound.id}:defeat_$localPlayerUid';
+          final defeatId =
+              '${room.roomId}:${publicRound.id}:defeat_$localPlayerUid';
           if (_markIfNew(defeatId)) {
             events.add(
               GameAnimationEvent(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../shayeb_game_bridge.dart';
@@ -606,7 +607,7 @@ class PublicRoomsScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('☕🃏', style: TextStyle(fontSize: 44)),
+              const CafeImage(CafeArt.rooms, size: 65),
               const SizedBox(height: 12),
               const Text(
                 ArEgStrings.noPublicRooms,

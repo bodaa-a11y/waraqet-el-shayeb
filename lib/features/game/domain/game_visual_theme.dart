@@ -31,9 +31,9 @@ class GameVisualTheme {
     title: 'قهوة البلد',
     subtitle: 'دفا الخشب ولمّة الصحاب',
     backgroundImage: 'assets/images/themes/ahwa_classic_bg.jpg',
-    tableColor: Color(0xFF7B421D),
+    tableColor: Color(0xFF653047),
     woodColor: Color(0xFF231108),
-    goldColor: Color(0xFFE0B45A),
+    goldColor: Color(0xFFD9AA83),
     isFelt: false,
   );
 
@@ -42,9 +42,9 @@ class GameVisualTheme {
     title: 'ليالي النيل',
     subtitle: 'غروب القاهرة والقعدة الملكي',
     backgroundImage: 'assets/images/themes/nile_royal_bg.jpg',
-    tableColor: Color(0xFF0B4637),
+    tableColor: Color(0xFF55263B),
     woodColor: Color(0xFF512D1B),
-    goldColor: Color(0xFFE7BE70),
+    goldColor: Color(0xFFD9AA83),
     isFelt: true,
   );
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../game/application/game_visual_theme_provider.dart';
@@ -55,14 +56,13 @@ class _ResultsAndChallengeScreenState
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       final mime = ActiveGameSessionController.inferImageMimeType(picked.name);
-      final mediaId = await ref
-          .read(activeGameSessionProvider.notifier)
-          .uploadRoomImage(
-            bytes: bytes,
-            fileName: picked.name,
-            contentType: mime,
-            challengeInstanceId: challengeInstanceId,
-          );
+      final mediaId =
+          await ref.read(activeGameSessionProvider.notifier).uploadRoomImage(
+                bytes: bytes,
+                fileName: picked.name,
+                contentType: mime,
+                challengeInstanceId: challengeInstanceId,
+              );
       if (mediaId != null && mounted) {
         setState(() {
           _uploadedMediaId = mediaId;
@@ -95,7 +95,8 @@ class _ResultsAndChallengeScreenState
     final isHost = room.hostId == profile.uid;
     final loserId = pub?.loserId;
     final loserName = room.nicknameOf(loserId);
-    final finishOrder = pub?.finishOrder ?? room.players.map((p) => p.uid).toList();
+    final finishOrder =
+        pub?.finishOrder ?? room.players.map((p) => p.uid).toList();
     final roundPts = ShayebDartRulesEngine.roundPoints(finishOrder);
     final standings = MatchStandingRow.computeFromRoom(room);
     final challenge = room.activeChallenge;
@@ -126,7 +127,8 @@ class _ResultsAndChallengeScreenState
           ],
         ),
         body: Container(
-          decoration: const BoxDecoration(gradient: ShayebColors.feltTableGradient),
+          decoration:
+              const BoxDecoration(gradient: ShayebColors.feltTableGradient),
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -192,7 +194,8 @@ class _ResultsAndChallengeScreenState
                               children: [
                                 Row(
                                   children: [
-                                    const Text('⚖️ ', style: TextStyle(fontSize: 22)),
+                                    const Text(' ',
+                                        style: TextStyle(fontSize: 22)),
                                     Expanded(
                                       child: Text(
                                         'الحكم على ${challenge.loserNickname}:',
@@ -261,31 +264,39 @@ class _ResultsAndChallengeScreenState
                                         children: [
                                           if (session.isOnlineFirebase)
                                             OutlinedButton.icon(
-                                              onPressed: _isUploadingEvidenceImage
-                                                  ? null
-                                                  : () => _pickAndUploadChallengeImage(
-                                                        challenge.instanceId,
-                                                      ),
+                                              onPressed:
+                                                  _isUploadingEvidenceImage
+                                                      ? null
+                                                      : () =>
+                                                          _pickAndUploadChallengeImage(
+                                                            challenge
+                                                                .instanceId,
+                                                          ),
                                               icon: _isUploadingEvidenceImage
                                                   ? const SizedBox(
                                                       width: 16,
                                                       height: 16,
-                                                      child: CircularProgressIndicator(
+                                                      child:
+                                                          CircularProgressIndicator(
                                                         strokeWidth: 2,
                                                       ),
                                                     )
                                                   : const Icon(
-                                                      Icons.photo_camera_back_outlined,
-                                                      color: ShayebColors.goldenAccent,
+                                                      Icons
+                                                          .photo_camera_back_outlined,
+                                                      color: ShayebColors
+                                                          .goldenAccent,
                                                     ),
                                               label: Text(
                                                 _isUploadingEvidenceImage
                                                     ? 'جاري رفع الصورة...'
-                                                    : ((_uploadedMediaId != null &&
+                                                    : ((_uploadedMediaId !=
+                                                                null &&
                                                             _uploadedMediaChallengeId ==
-                                                                challenge.instanceId)
-                                                        ? 'تم إرفاق صورة الإثبات ✅'
-                                                        : 'ارفق صورة إثبات 📷'),
+                                                                challenge
+                                                                    .instanceId)
+                                                        ? 'تم إرفاق صورة الإثبات '
+                                                        : 'ارفق صورة إثبات '),
                                               ),
                                             )
                                           else
@@ -293,10 +304,13 @@ class _ResultsAndChallengeScreenState
                                               onPressed: () {
                                                 setState(() {
                                                   if (_isRecordingVoiceMock) {
-                                                    _isRecordingVoiceMock = false;
-                                                    _hasRecordedVoiceClip = true;
+                                                    _isRecordingVoiceMock =
+                                                        false;
+                                                    _hasRecordedVoiceClip =
+                                                        true;
                                                   } else {
-                                                    _isRecordingVoiceMock = true;
+                                                    _isRecordingVoiceMock =
+                                                        true;
                                                   }
                                                 });
                                               },
@@ -312,7 +326,7 @@ class _ResultsAndChallengeScreenState
                                                 _isRecordingVoiceMock
                                                     ? 'إيقاف التسجيل التجريبي'
                                                     : (_hasRecordedVoiceClip
-                                                        ? 'تم تسجيل مقطع صوتي 🎙️✅'
+                                                        ? 'تم تسجيل مقطع صوتي '
                                                         : 'تسجيل تجريبي (وضع التدريب)'),
                                               ),
                                             ),
@@ -323,10 +337,12 @@ class _ResultsAndChallengeScreenState
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: TextButton.icon(
-                                          onPressed: () =>
-                                              setState(() => _showEvidenceField = true),
-                                          icon: const Icon(Icons.add_comment_rounded),
-                                          label: const Text(ArEgStrings.addEvidenceBtn),
+                                          onPressed: () => setState(
+                                              () => _showEvidenceField = true),
+                                          icon: const Icon(
+                                              Icons.add_comment_rounded),
+                                          label: const Text(
+                                              ArEgStrings.addEvidenceBtn),
                                         ),
                                       ),
                                     Wrap(
@@ -335,7 +351,8 @@ class _ResultsAndChallengeScreenState
                                       children: [
                                         ElevatedButton.icon(
                                           onPressed: () {
-                                            final proof = _proofController.text.trim();
+                                            final proof =
+                                                _proofController.text.trim();
                                             final mediaProofId =
                                                 _uploadedMediaChallengeId ==
                                                         challenge.instanceId
@@ -343,7 +360,8 @@ class _ResultsAndChallengeScreenState
                                                     : null;
                                             ref
                                                 .read(
-                                                  activeGameSessionProvider.notifier,
+                                                  activeGameSessionProvider
+                                                      .notifier,
                                                 )
                                                 .handleChallengeAction(
                                                   action: 'complete',
@@ -351,12 +369,13 @@ class _ResultsAndChallengeScreenState
                                                       ? proof
                                                       : (!session.isOnlineFirebase &&
                                                               _hasRecordedVoiceClip
-                                                          ? '🎙️ [مقطع صوتي لتنفيذ الحكم]'
+                                                          ? ' [مقطع صوتي لتنفيذ الحكم]'
                                                           : null),
                                                   proofMediaId: mediaProofId,
                                                 );
                                           },
-                                          icon: const Icon(Icons.check_circle_rounded),
+                                          icon: const Icon(
+                                              Icons.check_circle_rounded),
                                           label: const Text('نفّذ الحكم'),
                                         ),
                                         OutlinedButton.icon(
@@ -372,7 +391,8 @@ class _ResultsAndChallengeScreenState
                                                       );
                                                 }
                                               : null,
-                                          icon: const Icon(Icons.casino_rounded),
+                                          icon:
+                                              const Icon(Icons.casino_rounded),
                                           label: Text(
                                             'غيّر الحكم (${2 - challenge.redrawCount})',
                                           ),
@@ -381,13 +401,16 @@ class _ResultsAndChallengeScreenState
                                           onPressed: () {
                                             ref
                                                 .read(
-                                                  activeGameSessionProvider.notifier,
+                                                  activeGameSessionProvider
+                                                      .notifier,
                                                 )
-                                                .handleChallengeAction(action: 'skip');
+                                                .handleChallengeAction(
+                                                    action: 'skip');
                                           },
                                           child: const Text(
                                             'عدّي المرة دي',
-                                            style: TextStyle(color: Colors.white70),
+                                            style: TextStyle(
+                                                color: Colors.white70),
                                           ),
                                         ),
                                       ],
@@ -400,7 +423,7 @@ class _ResultsAndChallengeScreenState
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
-                                        '⏳ مستنيين ${challenge.loserNickname} ينفذ الحكم أو يغيره...',
+                                        ' مستنيين ${challenge.loserNickname} ينفذ الحكم أو يغيره...',
                                         style: const TextStyle(
                                           color: ShayebColors.softGold,
                                           fontWeight: FontWeight.w800,
@@ -416,8 +439,8 @@ class _ResultsAndChallengeScreenState
                                     ),
                                     child: Text(
                                       challenge.status == 'completed'
-                                          ? '✅ ${challenge.loserNickname} نفّذ الحكم برجولة! ${challenge.proofText != null ? "«${challenge.proofText}»" : ""}'
-                                          : '😅 ${challenge.loserNickname} عدّى الحكم المرة دي.',
+                                          ? ' ${challenge.loserNickname} نفّذ الحكم برجولة! ${challenge.proofText != null ? "«${challenge.proofText}»" : ""}'
+                                          : ' ${challenge.loserNickname} عدّى الحكم المرة دي.',
                                       style: const TextStyle(
                                         color: ShayebColors.softGold,
                                         fontWeight: FontWeight.w800,
@@ -440,8 +463,8 @@ class _ResultsAndChallengeScreenState
                             children: [
                               Text(
                                 isMatchFinished
-                                    ? '🏆 الترتيب النهائي للماتش وألقاب القهوة'
-                                    : '📊 جدول النقط بعد الجولة ${room.roundNumber}',
+                                    ? ' الترتيب النهائي للماتش وألقاب القهوة'
+                                    : ' جدول النقط بعد الجولة ${room.roundNumber}',
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
@@ -450,9 +473,6 @@ class _ResultsAndChallengeScreenState
                               ),
                               const SizedBox(height: 12),
                               ...standings.map((row) {
-                                final emoji =
-                                    ArEgStrings.avatars[row.avatarId]?['emoji'] ??
-                                        '🧔🏻‍♂️';
                                 final earnedThisRound = roundPts[row.uid] ?? 0;
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
@@ -476,7 +496,8 @@ class _ResultsAndChallengeScreenState
                                     children: [
                                       CircleAvatar(
                                         radius: 16,
-                                        backgroundColor: ShayebColors.warmWoodBrown,
+                                        backgroundColor:
+                                            ShayebColors.warmWoodBrown,
                                         child: Text(
                                           '#${row.placement}',
                                           style: const TextStyle(
@@ -487,7 +508,7 @@ class _ResultsAndChallengeScreenState
                                         ),
                                       ),
                                       const SizedBox(width: 10),
-                                      Text(emoji, style: const TextStyle(fontSize: 22)),
+                                      CafeAvatar(row.avatarId, size: 33),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Column(
@@ -512,7 +533,8 @@ class _ResultsAndChallengeScreenState
                                         ),
                                       ),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
                                         children: [
                                           Text(
                                             '${row.totalPoints} نقطة',
@@ -597,38 +619,39 @@ class _ResultsAndChallengeScreenState
 }
 
 class HowToPlayScreen extends StatelessWidget {
-  const HowToPlayScreen({super.key, required this.onBack});
+  const HowToPlayScreen({super.key, required this.onBack, this.onPractice});
   final VoidCallback onBack;
+  final VoidCallback? onPractice;
 
   @override
   Widget build(BuildContext context) {
     const steps = [
       (
-        icon: '🃏',
+        icon: CafeArt.cards,
         title: '١. ورق الكوتشينة (٤٩ ورقة)',
         body:
             'بنلعب بكوتشينة ٥٢ ورقة من غير جواكر، وبنشيل ٣ شوايب ونسيب شايب واحد بس هو «شايب القلوب ♥» اللي ملوش جوز!'
       ),
       (
-        icon: '🎯',
+        icon: CafeArt.hint,
         title: '٢. تصفية الأجواز بإيدك',
         body:
             'أول ما الـ ٤٩ ورقة يتوزعوا، كل لاعب يبص في ورقه ويختار أي ورقتين من نفس الرقم (مثلاً سبعتين أو بنتين) ويضغط «نزّل الزوج»، ولما يخلّص يضغط «خلصت تنزيل»! لو معاك ٤ ورقات من نفس الرقم بتنزلهم على جوزين.'
       ),
       (
-        icon: '🤏',
+        icon: CafeArt.play,
         title: '٣. السحب بالدور',
         body:
             'بعد ما الكل يخلّص تنزيل، بتسحب ورقة مقلوبة من اللاعب اللي عليه السحب جنبك. لو الورقة الجديدة عملت جوز مع ورقك، اختارهم ونزّلهم بإيدك قبل ما الدور يمشي!'
       ),
       (
-        icon: '🏃‍♂️',
+        icon: CafeArt.trophy,
         title: '٤. الفلتان والنقط',
         body:
             'اللي ورقه يخلص الأول بيفلت من الشايب وياخد أعلى نقط (N-1)، والتاني ياخد (N-2).. لحد آخر واحد يتبقى معاه الشايب لوحده في إيده بياخد صفر!'
       ),
       (
-        icon: '⚖️',
+        icon: CafeArt.trophy,
         title: '٥. حكم الشايب',
         body:
             'اللي الشايب يلبس فيه في آخر الجولة بينزل عليه حكم مصري كوميدي من ٣٠ حكم (تمثيل، تعليق كورة، شعر، أو نكتة)، ويقدر ينفذه أو يغيره!'
@@ -645,6 +668,16 @@ class HowToPlayScreen extends StatelessWidget {
           ),
           title: const Text(ArEgStrings.howToPlay),
         ),
+        bottomNavigationBar: onPractice == null
+            ? null
+            : SafeArea(
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  onPressed: onPractice,
+                  icon: const CafeImage(CafeArt.play, size: 27),
+                  label: const Text('جرّب بإيدك ضد الكمبيوتر'),
+                ),
+              ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -660,7 +693,7 @@ class HowToPlayScreen extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.icon, style: const TextStyle(fontSize: 32)),
+                        CafeImage(s.icon, size: 35),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -816,10 +849,7 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 Card(
                   child: ListTile(
-                    leading: Text(
-                      ArEgStrings.avatars[profile.avatarId]?['emoji'] ?? '🧔🏻‍♂️',
-                      style: const TextStyle(fontSize: 30),
-                    ),
+                    leading: CafeAvatar(profile.avatarId, size: 40),
                     title: Text(
                       profile.nickname,
                       style: const TextStyle(
@@ -844,7 +874,8 @@ class SettingsScreen extends ConsumerWidget {
                         subtitle: const Text('صوت تفنيط الورق والسحب والأحكام'),
                         value: profile.soundEnabled,
                         activeThumbColor: ShayebColors.goldenAccent,
-                        onChanged: (v) => notifier.updateProfile(soundEnabled: v),
+                        onChanged: (v) =>
+                            notifier.updateProfile(soundEnabled: v),
                       ),
                       if (profile.soundEnabled) ...[
                         Padding(
@@ -861,7 +892,8 @@ class SettingsScreen extends ConsumerWidget {
                                   min: 0.0,
                                   max: 1.0,
                                   divisions: 20,
-                                  label: '${(profile.soundVolume * 100).round()}%',
+                                  label:
+                                      '${(profile.soundVolume * 100).round()}%',
                                   activeColor: ShayebColors.goldenAccent,
                                   onChanged: (v) =>
                                       notifier.updateProfile(soundVolume: v),
@@ -878,18 +910,22 @@ class SettingsScreen extends ConsumerWidget {
                       const Divider(height: 1, color: Colors.white12),
                       SwitchListTile(
                         title: const Text('الاهتزاز التفاعلي (Haptics)'),
-                        subtitle: const Text('اهتزاز خفيف لما ييجي دورك أو تنزل جوز'),
+                        subtitle:
+                            const Text('اهتزاز خفيف لما ييجي دورك أو تنزل جوز'),
                         value: profile.hapticsEnabled,
                         activeThumbColor: ShayebColors.goldenAccent,
-                        onChanged: (v) => notifier.updateProfile(hapticsEnabled: v),
+                        onChanged: (v) =>
+                            notifier.updateProfile(hapticsEnabled: v),
                       ),
                       const Divider(height: 1, color: Colors.white12),
                       SwitchListTile(
                         title: const Text('تقليل الحركة والأنيميشن'),
-                        subtitle: const Text('مناسب للأجهزة الضعيفة وتوفير البطارية'),
+                        subtitle:
+                            const Text('مناسب للأجهزة الضعيفة وتوفير البطارية'),
                         value: profile.reducedMotion,
                         activeThumbColor: ShayebColors.goldenAccent,
-                        onChanged: (v) => notifier.updateProfile(reducedMotion: v),
+                        onChanged: (v) =>
+                            notifier.updateProfile(reducedMotion: v),
                       ),
                       const Divider(height: 1, color: Colors.white12),
                       Padding(
@@ -937,10 +973,13 @@ class SettingsScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('شكل الترابيزة',
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900, fontSize: 16)),
                         const SizedBox(height: 5),
-                        const Text('غيّر شكل القعدة في أي وقت، من غير ما تأثر على اللعب',
-                            style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        const Text(
+                            'غيّر شكل القعدة في أي وقت، من غير ما تأثر على اللعب',
+                            style:
+                                TextStyle(color: Colors.white70, fontSize: 12)),
                         const SizedBox(height: 9),
                         Wrap(
                           spacing: 10,
@@ -948,15 +987,18 @@ class SettingsScreen extends ConsumerWidget {
                           children: [
                             for (final type in GameVisualThemeType.values)
                               ChoiceChip(
-                                label: Text(GameVisualTheme.fromType(type).title),
+                                label:
+                                    Text(GameVisualTheme.fromType(type).title),
                                 avatar: Icon(
                                   type == GameVisualThemeType.ahwaClassic
                                       ? Icons.local_cafe_rounded
                                       : Icons.nights_stay_rounded,
                                   size: 16,
                                 ),
-                                selected: ref.watch(gameVisualThemeProvider) == type,
-                                onSelected: (_) => ref.read(gameVisualThemeProvider.notifier)
+                                selected:
+                                    ref.watch(gameVisualThemeProvider) == type,
+                                onSelected: (_) => ref
+                                    .read(gameVisualThemeProvider.notifier)
                                     .setTheme(type),
                               ),
                           ],
@@ -997,7 +1039,8 @@ class SettingsScreen extends ConsumerWidget {
                         title: const Text('إعادة ضبط الإعدادات المحلية'),
                         onTap: () async {
                           await notifier.resetPreferences();
-                          await ref.read(gameVisualThemeProvider.notifier)
+                          await ref
+                              .read(gameVisualThemeProvider.notifier)
                               .setTheme(GameVisualThemeType.ahwaClassic);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(

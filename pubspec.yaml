@@ -1,7 +1,7 @@
 name: el_shayeb_online
 description: "ورقة الشايب | Waraqet El Shayeb — لعبة الكوتشينة المصرية الجماعية أونلاين"
 publish_to: "none"
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -19,6 +19,7 @@ dependencies:
   image_picker: ^1.1.2
   share_plus: ^10.1.4
   audioplayers: ^6.8.1
+  flutter_svg: 2.2.0
 
 dev_dependencies:
   flutter_test:
@@ -32,3 +33,12 @@ flutter:
     - assets/images/logo/
     - assets/images/themes/
     - assets/images/avatars/
+    - assets/identity/vectors/
+  fonts:
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/identity/fonts/NotoSansArabic.ttf
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/identity/fonts/ArefRuqaa-Bold.ttf
+          weight: 700

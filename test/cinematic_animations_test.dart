@@ -96,7 +96,7 @@ void main() {
     expect(find.text('تخطي العرض'), findsOneWidget);
     await tester.tap(find.text('تخطي العرض'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('الشايب لبس فيك يا نجم! 👴'), findsOneWidget);
+    expect(find.text('الشايب لبس فيك يا نجم!'), findsOneWidget);
   });
 
   testWidgets(
@@ -144,7 +144,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('مبروك يا أسطورة! 👑'), findsOneWidget);
+    expect(find.text('مبروك يا أسطورة!'), findsOneWidget);
     expect(find.text('بطاقة الحكم'), findsOneWidget);
   });
 }

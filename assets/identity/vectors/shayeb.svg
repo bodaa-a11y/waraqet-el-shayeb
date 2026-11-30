@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 120">
+  <defs>
+    <linearGradient id="robe" x2="0.8" y2="1"><stop stop-color="#923b50"/><stop offset="1" stop-color="#3f1925"/></linearGradient>
+    <linearGradient id="skin" x2="0.85" y2="1"><stop stop-color="#f2cb99"/><stop offset="1" stop-color="#b97756"/></linearGradient>
+    <linearGradient id="beard" x2="0" y2="1"><stop stop-color="#fff0d7"/><stop offset="1" stop-color="#ae9788"/></linearGradient>
+    <linearGradient id="fez" x2="1" y2="0"><stop stop-color="#572333"/><stop offset="0.48" stop-color="#a44554"/><stop offset="1" stop-color="#672638"/></linearGradient>
+  </defs>
+  <path d="M6 44 52 3l46 41v36l-46 36L6 80Z" fill="#d7ae87" opacity=".34"/>
+  <path d="M12 46 52 12l40 34v31l-40 31-40-31Z" fill="none" stroke="#ac7757" stroke-width=".8"/>
+  <path d="m10 36 6 6-6 6-6-6Zm84 0 6 6-6 6-6-6Z" fill="#a36e50"/>
+  <path d="M14 94q4-17 24-21h28q20 4 24 21l3 14-41 9-41-9Z" fill="url(#robe)" stroke="#411f28" stroke-width="2"/>
+  <path d="M16 97q6-13 21-15l15 26 16-26q15 2 20 15M26 105l5-11m46 11-5-11" fill="none" stroke="#d5a779" stroke-width="2"/>
+  <path d="M45 98h14l-7 12Z" fill="#ead7bc"/>
+  <path d="M34 46q-11-6-8 7 2 9 9 8m36-15q11-6 8 7-2 9-9 8" fill="#b98466" stroke="#643534" stroke-width="1.4"/>
+  <path d="M32 38q19-14 40 0v22q-3 20-20 28-17-8-20-28Z" fill="url(#skin)" stroke="#693936" stroke-width="1.5"/>
+  <path d="M32 57q2 7 8 8l12-2 12 2q6-1 8-8 1 20-8 30L52 99 40 87q-9-10-8-30Z" fill="url(#beard)" stroke="#744745" stroke-width="1.5"/>
+  <path d="M36 46q5-4 12 0m8 0q7-4 12 0" fill="none" stroke="#60373a" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M45 50h.1m14 0h.1" stroke="#382329" stroke-width="3" stroke-linecap="round"/>
+  <path d="m51 50-2 9 5 1m-7 11q5 3 10 0m-13 9 4 7m12-7-4 7" fill="none" stroke="#78514b" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M52 61q-5-4-10 1-2 2-5 2 5 5 15 1 10 4 15-1-3 0-5-2-5-5-10-1Z" fill="#fff2db" stroke="#90685a" stroke-width=".8"/>
+  <path d="m32 36 3-21q16-12 34 0l4 21q-21 8-41 0Z" fill="url(#fez)" stroke="#4d2229" stroke-width="1.7"/>
+  <ellipse cx="52" cy="15" rx="17" ry="5.5" fill="#ac5060" stroke="#6d2e3e" stroke-width="1.2"/>
+  <path d="M53 14q22 1 22 21v9" fill="none" stroke="#392229" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M73 43h4l1 7h-6Z" fill="#43252c"/>
+  <path d="M38 22v10" stroke="#db7780" stroke-width="1.1" opacity=".65"/>
+</svg>

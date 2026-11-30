@@ -95,7 +95,7 @@ class _TablePainting extends CustomPainter {
       feltRect,
       Paint()
         ..shader = const RadialGradient(
-          colors: [Color(0xFF195B44), Color(0xFF0B3E31), Color(0xFF092A23)],
+          colors: [Color(0xFF793e52), Color(0xFF4c2839), Color(0xFF4c2839)],
           stops: [0, 0.6, 1],
         ).createShader(feltRect),
     );
@@ -244,7 +244,8 @@ class _TablePainting extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = highlightTurn ? 2.0 : 1.25
-        ..color = theme.goldColor.withValues(alpha: highlightTurn ? 0.96 : 0.82),
+        ..color =
+            theme.goldColor.withValues(alpha: highlightTurn ? 0.96 : 0.82),
     );
   }
 
@@ -332,7 +333,8 @@ class _TablePainting extends CustomPainter {
   void _drawKhayamiyaStrip(Canvas canvas, Rect stripRect) {
     // Drop shadow behind corner Khayamiya fabric ribbon
     canvas.drawRRect(
-      RRect.fromRectAndRadius(stripRect.shift(const Offset(0, 2)), const Radius.circular(3)),
+      RRect.fromRectAndRadius(
+          stripRect.shift(const Offset(0, 2)), const Radius.circular(3)),
       Paint()..color = Colors.black.withValues(alpha: 0.35),
     );
 
@@ -348,7 +350,7 @@ class _TablePainting extends CustomPainter {
     final tileW = stripRect.width / tileCount;
     final tileH = stripRect.height;
 
-    final tealPaint = Paint()..color = const Color(0xFF185143);
+    final tealPaint = Paint()..color = const Color(0xFF793e52);
     final creamPaint = Paint()..color = const Color(0xFFF4E6C4);
     final crimsonPaint = Paint()..color = const Color(0xFF9A221E);
     final goldStroke = Paint()
@@ -527,7 +529,8 @@ class _TablePainting extends CustomPainter {
         height: tileH,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect.shift(const Offset(1.5, 2.5)), const Radius.circular(3)),
+        RRect.fromRectAndRadius(
+            rect.shift(const Offset(1.5, 2.5)), const Radius.circular(3)),
         Paint()..color = Colors.black.withValues(alpha: 0.36),
       );
       canvas.drawRRect(

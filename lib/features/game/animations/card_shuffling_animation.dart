@@ -83,7 +83,7 @@ class _CardShufflingAnimationState extends State<CardShufflingAnimation>
                       ),
                     ),
                     child: const Text(
-                      'تفنيط الكوتشينة (٤٩ ورقة)... 🃏',
+                      'تفنيط الكوتشينة (٤٩ ورقة)... ',
                       style: TextStyle(
                         color: ShayebColors.softGold,
                         fontSize: 11.5,
@@ -132,7 +132,8 @@ class _CardShufflingAnimationState extends State<CardShufflingAnimation>
       scale = 1.05 - 0.03 * p;
     } else {
       // Stage 5 & 6: Align into one deck with final subtle bounce
-      final p = Curves.elasticOut.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
+      final p =
+          Curves.elasticOut.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
       dx = 0;
       dy = (1.0 - p) * -8;
       scale = 1.0 + (1.0 - p) * 0.04;

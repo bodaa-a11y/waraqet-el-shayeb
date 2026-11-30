@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../theme/shayeb_theme.dart';
@@ -19,7 +20,8 @@ class OnboardingProfileScreen extends ConsumerStatefulWidget {
       _OnboardingProfileScreenState();
 }
 
-class _OnboardingProfileScreenState extends ConsumerState<OnboardingProfileScreen> {
+class _OnboardingProfileScreenState
+    extends ConsumerState<OnboardingProfileScreen> {
   late final TextEditingController _nameController;
   String _selectedAvatar = 'avatar_1';
   String? _validationError;
@@ -71,9 +73,11 @@ class _OnboardingProfileScreenState extends ConsumerState<OnboardingProfileScree
                   child: Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: ShayebColors.primaryDarkGreen.withValues(alpha: 0.94),
+                      color:
+                          ShayebColors.primaryDarkGreen.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: ShayebColors.goldenAccent, width: 2),
+                      border: Border.all(
+                          color: ShayebColors.goldenAccent, width: 2),
                       boxShadow: const [
                         BoxShadow(
                           color: Colors.black54,
@@ -152,7 +156,8 @@ class _OnboardingProfileScreenState extends ConsumerState<OnboardingProfileScree
                           children: ArEgStrings.avatars.entries.map((entry) {
                             final isSelected = _selectedAvatar == entry.key;
                             return GestureDetector(
-                              onTap: () => setState(() => _selectedAvatar = entry.key),
+                              onTap: () =>
+                                  setState(() => _selectedAvatar = entry.key),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 180),
                                 width: 92,
@@ -162,7 +167,8 @@ class _OnboardingProfileScreenState extends ConsumerState<OnboardingProfileScree
                                 ),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? ShayebColors.goldenAccent.withValues(alpha: 0.22)
+                                      ? ShayebColors.goldenAccent
+                                          .withValues(alpha: 0.22)
                                       : ShayebColors.deepTableGreen,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
@@ -174,10 +180,7 @@ class _OnboardingProfileScreenState extends ConsumerState<OnboardingProfileScree
                                 ),
                                 child: Column(
                                   children: [
-                                    Text(
-                                      entry.value['emoji'] ?? '🧔🏻‍♂️',
-                                      style: const TextStyle(fontSize: 28),
-                                    ),
+                                    CafeAvatar(entry.key, size: 35),
                                     const SizedBox(height: 4),
                                     Text(
                                       entry.value['name'] ?? '',

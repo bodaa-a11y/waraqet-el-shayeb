@@ -11,7 +11,7 @@ import 'player_reaction_animation.dart';
 /// - Stage 2 (0.22–0.58): Reveal — remaining card lifts into center and rotates in 3D
 ///   to reveal the King of Hearts (K♥) with golden sparks.
 /// - Stage 3 (0.58–0.80): Reaction — losing player's avatar shakes head in comedic defeat.
-/// - Stage 4 (0.80–1.00): Announcement — "الشايب لبس فيك يا نجم! 👴" with loser's nickname.
+/// - Stage 4 (0.80–1.00): Announcement — "الشايب لبس فيك يا نجم!" with loser's nickname.
 /// Includes a skip button and never mounts before authoritative round completion.
 class CinematicKingRevealBanner extends StatefulWidget {
   const CinematicKingRevealBanner({
@@ -76,16 +76,16 @@ class _CinematicKingRevealBannerState extends State<CinematicKingRevealBanner>
   @override
   Widget build(BuildContext context) {
     final announcement = widget.isLocalPlayerLoser
-        ? 'الشايب لبس فيك يا نجم! 👴'
-        : 'الشايب لبس في ${widget.loserNickname} يا نجم! 👴';
+        ? 'الشايب لبس فيك يا نجم!'
+        : 'الشايب لبس في ${widget.loserNickname} يا نجم! ';
 
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
           final t = _controller.value;
-          final flipProgress =
-              Curves.easeInOutCubic.transform(((t - 0.18) / 0.44).clamp(0.0, 1.0));
+          final flipProgress = Curves.easeInOutCubic
+              .transform(((t - 0.18) / 0.44).clamp(0.0, 1.0));
           final showFace = flipProgress >= 0.5;
           final flipMatrix = Matrix4.identity()
             ..setEntry(3, 2, 0.0017)
@@ -102,7 +102,8 @@ class _CinematicKingRevealBannerState extends State<CinematicKingRevealBanner>
               ),
               boxShadow: [
                 BoxShadow(
-                  color: ShayebColors.richRed.withValues(alpha: 0.35 * flipProgress),
+                  color: ShayebColors.richRed
+                      .withValues(alpha: 0.35 * flipProgress),
                   blurRadius: 24,
                   spreadRadius: 2,
                 ),
@@ -163,7 +164,7 @@ class _CinematicKingRevealBannerState extends State<CinematicKingRevealBanner>
                           const SizedBox(height: 8),
                           Text(
                             widget.isLocalPlayerLoser
-                                ? 'يا خسارة يا معلم! الشايب اختارك 😂 (شايب القلوب K♥)'
+                                ? 'يا خسارة يا معلم! الشايب اختارك  (شايب القلوب K♥)'
                                 : 'شايب القلوب (K♥) قفل الجولة على ${widget.loserNickname}!',
                             style: const TextStyle(
                               color: ShayebColors.cream,
@@ -174,7 +175,7 @@ class _CinematicKingRevealBannerState extends State<CinematicKingRevealBanner>
                           if (widget.firstFinisherNickname != null) ...[
                             const SizedBox(height: 4),
                             Text(
-                              'أول واحد فلت في الجولة دي: ${widget.firstFinisherNickname} ⚡',
+                              'أول واحد فلت في الجولة دي: ${widget.firstFinisherNickname} ',
                               style: const TextStyle(
                                 color: ShayebColors.softGold,
                                 fontSize: 12.5,

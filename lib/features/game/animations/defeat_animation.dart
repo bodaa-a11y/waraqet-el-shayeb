@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import '../../../theme/shayeb_theme.dart';
 
 /// Playful Defeat Banner (Section 13):
-/// Displays "يا خسارة يا معلم! الشايب اختارك 😂" without humiliating the player.
+/// Displays "يا خسارة يا معلم! الشايب اختارك " without humiliating the player.
 class CinematicDefeatNotice extends StatelessWidget {
   const CinematicDefeatNotice({
     super.key,
@@ -16,8 +17,8 @@ class CinematicDefeatNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = isLocalPlayerLoser
-        ? 'يا خسارة يا معلم! الشايب اختارك 😂'
-        : 'يا خسارة! الشايب اختار $loserNickname في الجولة دي 😂';
+        ? 'يا خسارة يا معلم! الشايب اختارك '
+        : 'يا خسارة! الشايب اختار $loserNickname في الجولة دي ';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -30,7 +31,7 @@ class CinematicDefeatNotice extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text('👴😂 ', style: TextStyle(fontSize: 20)),
+          const CafeImage(CafeArt.shayeb, size: 27),
           Flexible(
             child: Text(
               text,

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../../localization/ar_eg_strings.dart';
+import '../../../theme/cafe_style.dart';
 import '../../../theme/shayeb_theme.dart';
 import 'game_animation_coordinator.dart';
 
@@ -80,8 +80,6 @@ class _AnimatedEgyptianCharacterAvatarState
 
   @override
   Widget build(BuildContext context) {
-    final index = int.tryParse(widget.avatarId.replaceAll('avatar_', ''));
-    final hasImageAsset = index != null && index >= 1 && index <= 6;
     final isDisconnected = widget.state == AvatarMotionState.disconnected;
 
     return RepaintBoundary(
@@ -165,7 +163,8 @@ class _AnimatedEgyptianCharacterAvatarState
                                 ? 2.4
                                 : 1.6,
                           ),
-                          boxShadow: widget.state == AvatarMotionState.yourTurn ||
+                          boxShadow: widget.state ==
+                                      AvatarMotionState.yourTurn ||
                                   widget.state == AvatarMotionState.victory
                               ? [
                                   BoxShadow(
@@ -175,18 +174,13 @@ class _AnimatedEgyptianCharacterAvatarState
                                   ),
                                 ]
                               : null,
-                          color: const Color(0xFF1B352D),
+                          color: const Color(0xFF4c2839),
                         ),
                         child: Opacity(
                           opacity: isDisconnected ? 0.45 : 1.0,
                           child: ClipOval(
-                            child: hasImageAsset
-                                ? Image.asset(
-                                    'assets/images/avatars/avatar_$index.jpg',
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => _emojiFallback(),
-                                  )
-                                : _emojiFallback(),
+                            child:
+                                CafeAvatar(widget.avatarId, size: widget.size),
                           ),
                         ),
                       ),
@@ -214,15 +208,6 @@ class _AnimatedEgyptianCharacterAvatarState
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _emojiFallback() {
-    return Center(
-      child: Text(
-        ArEgStrings.avatars[widget.avatarId]?['emoji'] ?? '🧔🏻‍♂️',
-        style: TextStyle(fontSize: widget.size * 0.52),
       ),
     );
   }

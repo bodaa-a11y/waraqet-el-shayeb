@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:image_picker/image_picker.dart';
@@ -93,7 +94,8 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                 const Spacer(),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: ShayebColors.cream),
+                  icon: const Icon(Icons.close_rounded,
+                      color: ShayebColors.cream),
                 ),
               ],
             ),
@@ -102,7 +104,7 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
               child: messages.isEmpty
                   ? const Center(
                       child: Text(
-                        'ابعت أول رسالة لشلتك في القعدة! ☕',
+                        'ابعت أول رسالة لشلتك في القعدة! ',
                         style: TextStyle(color: Colors.white60),
                       ),
                     )
@@ -122,7 +124,7 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              '☕ ${msg.text}',
+                              withoutDecorativeCharacters(msg.text),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: ShayebColors.softGold,
@@ -134,8 +136,6 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                         }
 
                         final isMe = msg.senderUid == profile.uid;
-                        final emoji =
-                            ArEgStrings.avatars[msg.senderAvatar]?['emoji'] ?? '🧔🏻‍♂️';
 
                         return Align(
                           alignment: isMe
@@ -162,7 +162,7 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '$emoji ${msg.senderNickname}',
+                                  msg.senderNickname,
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
@@ -171,18 +171,22 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  msg.text,
+                                  msg.type == 'reaction'
+                                      ? CafeReaction.labelFor(msg.text)
+                                      : withoutDecorativeCharacters(msg.text),
                                   style: const TextStyle(
                                     color: ShayebColors.cardWhite,
                                     fontSize: 14.5,
                                   ),
                                 ),
-                                if (msg.mediaId != null && msg.mediaId!.isNotEmpty)
+                                if (msg.mediaId != null &&
+                                    msg.mediaId!.isNotEmpty)
                                   _PrivateMediaPreview(
                                     key: ValueKey(msg.mediaId),
                                     mediaId: msg.mediaId!,
                                     bridge: ref
-                                        .read(activeGameSessionProvider.notifier)
+                                        .read(
+                                            activeGameSessionProvider.notifier)
                                         .bridge,
                                   ),
                               ],
@@ -204,7 +208,7 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                           .read(activeGameSessionProvider.notifier)
                           .sendChatMessage(emoji, type: 'reaction');
                     },
-                    icon: Text(emoji, style: const TextStyle(fontSize: 22)),
+                    icon: CafeReaction(emoji),
                   );
                 }).toList(),
               ),
@@ -277,7 +281,10 @@ class _PrivateMediaPreviewState extends State<_PrivateMediaPreview> {
 
   Future<void> _open() async {
     if (_loading) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       // Fetch a new URL each time: previous ones can expire after 60 seconds.
       final info = await (widget.bridge ?? ShayebGameBridge())
@@ -288,7 +295,10 @@ class _PrivateMediaPreviewState extends State<_PrivateMediaPreview> {
         throw StateError('نوع الملف غير معروف');
       }
       if (!mounted) return;
-      setState(() { _signedUrl = signedUrl; _kind = kind; });
+      setState(() {
+        _signedUrl = signedUrl;
+        _kind = kind;
+      });
       if (kind == 'voice') {
         _audio ??= AudioPlayer();
         await _audio!.stop();
@@ -316,8 +326,12 @@ class _PrivateMediaPreviewState extends State<_PrivateMediaPreview> {
         children: [
           OutlinedButton.icon(
             onPressed: _loading ? null : _open,
-            icon: Icon(_kind == 'voice' ? Icons.play_arrow_rounded : Icons.image_outlined),
-            label: Text(_loading ? 'جاري فتح الملف...' : (_kind == 'voice' ? 'تشغيل الفويس' : 'عرض الملف الخاص')),
+            icon: Icon(_kind == 'voice'
+                ? Icons.play_arrow_rounded
+                : Icons.image_outlined),
+            label: Text(_loading
+                ? 'جاري فتح الملف...'
+                : (_kind == 'voice' ? 'تشغيل الفويس' : 'عرض الملف الخاص')),
           ),
           if (_error != null)
             Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
@@ -327,7 +341,8 @@ class _PrivateMediaPreviewState extends State<_PrivateMediaPreview> {
               child: Image.network(
                 _signedUrl!,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Text('انتهت صلاحية الرابط، اضغط عرض الملف مرة تانية'),
+                errorBuilder: (_, __, ___) =>
+                    const Text('انتهت صلاحية الرابط، اضغط عرض الملف مرة تانية'),
               ),
             ),
         ],
