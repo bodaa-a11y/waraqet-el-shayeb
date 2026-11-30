@@ -1,4 +1,4 @@
-﻿// Preserved from el_shayeb_engine_parallel_module for backwards compatibility.
+// Preserved from el_shayeb_engine_parallel_module for backwards compatibility.
 // The main production table screen is in lib/features/game/presentation/game_table_screen.dart.
 
 import 'package:flutter/material.dart';
@@ -28,7 +28,9 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('ط§ظ„ط³ط­ط¨ط© ظ…ط§ ط¸ط¨ط·طھط´. ط¬ط±ظ‘ط¨ طھط§ظ†ظٹ.\n$error')),
+          SnackBar(
+              content: Text(
+                  'ط§ظ„ط³ط­ط¨ط© ظ…ط§ ط¸ط¨ط·طھط´. ط¬ط±ظ‘ط¨ طھط§ظ†ظٹ.\n$error')),
         );
       }
     } finally {
@@ -50,13 +52,16 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
         body: StreamBuilder<ShayebDocSnapshot<Map<String, dynamic>>>(
           stream: api.watchRoom(widget.roomId),
           builder: (context, roomSnap) {
-            if (roomSnap.hasError) return _notice('ظ…ط´ ظ‚ط§ط¯ط±ظٹظ† ظ†ط¬ظٹط¨ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ‚ط¹ط¯ط©');
+            if (roomSnap.hasError) {
+              return _notice(
+                  'ظ…ط´ ظ‚ط§ط¯ط±ظٹظ† ظ†ط¬ظٹط¨ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ‚ط¹ط¯ط©');
+            }
             if (!roomSnap.hasData || !roomSnap.data!.exists) {
               return _notice('ط¨ظ†ط¬ظ‡ط² ط§ظ„ظ‚ط¹ط¯ط©...');
             }
             final room = roomSnap.data!.data() ?? {};
             final players = (room['players'] as List<dynamic>? ?? [])
-                .whereType<Map>()
+                .whereType<Map<Object?, Object?>>()
                 .map((raw) => Map<String, dynamic>.from(raw))
                 .toList();
             final names = <String, String>{
@@ -68,7 +73,10 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
             return StreamBuilder<ShayebDocSnapshot<Map<String, dynamic>>>(
               stream: api.watchPublicRound(widget.roomId),
               builder: (context, publicSnap) {
-                if (publicSnap.hasError) return _notice('ظپظٹ ظ…ط´ظƒظ„ط© ظپظٹ ظ…ط²ط§ظ…ظ†ط© ط§ظ„ط¯ظˆط±');
+                if (publicSnap.hasError) {
+                  return _notice(
+                      'ظپظٹ ظ…ط´ظƒظ„ط© ظپظٹ ظ…ط²ط§ظ…ظ†ط© ط§ظ„ط¯ظˆط±');
+                }
                 if (!publicSnap.hasData || !publicSnap.data!.exists) {
                   return _notice('ظ…ط³طھظ†ظٹظٹظ† ط¨ط¯ط§ظٹط© ط§ظ„ظ„ط¹ط¨ط©');
                 }
@@ -82,7 +90,8 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                 final playerIds = (game['playerOrder'] as List<dynamic>? ?? [])
                     .map((v) => v.toString())
                     .toList();
-                final opponents = playerIds.where((id) => id != api.uid).toList();
+                final opponents =
+                    playerIds.where((id) => id != api.uid).toList();
                 return SafeArea(
                   child: Column(
                     children: [
@@ -124,7 +133,8 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                               ),
                               borderRadius: BorderRadius.circular(70),
                               boxShadow: const [
-                                BoxShadow(color: Colors.black38, blurRadius: 20),
+                                BoxShadow(
+                                    color: Colors.black38, blurRadius: 20),
                               ],
                             ),
                             child: Column(
@@ -149,7 +159,9 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                     fontSize: 18,
                                   ),
                                 ),
-                                if (myTurn && !finished && targetId != null) ...[
+                                if (myTurn &&
+                                    !finished &&
+                                    targetId != null) ...[
                                   const SizedBox(height: 8),
                                   Text(
                                     'ط¨طھط³ط­ط¨ ظ…ظ† ${names[targetId] ?? 'ظ„ط§ط¹ط¨'}',
@@ -164,8 +176,10 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                       scrollDirection: Axis.horizontal,
                                       shrinkWrap: true,
                                       itemCount:
-                                          (counts[targetId] as num?)?.toInt() ?? 0,
-                                      itemBuilder: (_, index) => GestureDetector(
+                                          (counts[targetId] as num?)?.toInt() ??
+                                              0,
+                                      itemBuilder: (_, index) =>
+                                          GestureDetector(
                                         onTap: busy
                                             ? null
                                             : () => pickCard(index, version),
@@ -181,7 +195,8 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                               color: const Color(0xFFF5E9D1),
                                               width: 2,
                                             ),
-                                            borderRadius: BorderRadius.circular(10),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
                                           ),
                                           child: const Icon(
                                             Icons.auto_awesome,
@@ -205,12 +220,12 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                       StreamBuilder<ShayebDocSnapshot<Map<String, dynamic>>>(
                         stream: api.watchOwnHand(widget.roomId),
                         builder: (context, handSnap) {
-                          final cards =
-                              (handSnap.data?.data()?['cards'] as List<dynamic>? ??
-                                      [])
-                                  .whereType<Map>()
-                                  .map((raw) => Map<String, dynamic>.from(raw))
-                                  .toList();
+                          final cards = (handSnap.data?.data()?['cards']
+                                      as List<dynamic>? ??
+                                  [])
+                              .whereType<Map<Object?, Object?>>()
+                              .map((raw) => Map<String, dynamic>.from(raw))
+                              .toList();
                           return Column(
                             children: [
                               Text(
@@ -254,7 +269,8 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                         ),
                                       ),
                                       child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           Text(
                                             card['rank']?.toString() ?? '',
@@ -319,4 +335,3 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
         ),
       );
 }
-

@@ -11,10 +11,11 @@ import 'package:el_shayeb_online/features/game/animations/game_animation_coordin
 import 'package:el_shayeb_online/features/game/animations/king_reveal_animation.dart';
 import 'package:el_shayeb_online/features/game/animations/player_reaction_animation.dart';
 import 'package:el_shayeb_online/features/game/animations/victory_animation.dart';
-import 'package:el_shayeb_online/features/game/domain/game_visual_theme.dart';
+import 'package:el_shayeb_online/features/game/domain/room_models.dart';
 
 void main() {
-  testWidgets('CardShufflingAnimation and CardDealingAnimation render in RTL', (tester) async {
+  testWidgets('CardShufflingAnimation and CardDealingAnimation render in RTL',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Directionality(
@@ -23,12 +24,10 @@ void main() {
             body: Stack(
               children: [
                 CardShufflingAnimation(
-                  visualTheme: GameVisualTheme.ahwaClassic,
                   quality: GameEffectsQuality.full,
                 ),
                 CardDealingAnimation(
-                  seatCount: 4,
-                  visualTheme: GameVisualTheme.ahwaClassic,
+                  playerCount: 4,
                   quality: GameEffectsQuality.full,
                 ),
               ],
@@ -38,11 +37,13 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('خلط الكوتشينة...'), findsOneWidget);
+    expect(find.textContaining('تفنيط الكوتشينة'), findsOneWidget);
     await tester.pumpAndSettle();
   });
 
-  testWidgets('CardDrawAnimation and CardPairAnimation complete cleanly without exposing hidden card identity', (tester) async {
+  testWidgets(
+      'CardDrawAnimation and CardPairAnimation complete cleanly without exposing hidden card identity',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Directionality(
@@ -51,17 +52,14 @@ void main() {
             body: Stack(
               children: [
                 CardDrawAnimation(
-                  eventId: 'draw_test_1',
-                  fromAlignment: Alignment.topCenter,
-                  toAlignment: Alignment.bottomCenter,
-                  isLocalActor: false,
-                  visualTheme: GameVisualTheme.nileRoyal,
+                  key: ValueKey('draw_test_1'),
+                  startAlignment: Alignment.topCenter,
+                  endAlignment: Alignment.bottomCenter,
                   quality: GameEffectsQuality.full,
                 ),
                 CardPairAnimation(
-                  eventId: 'pair_test_1',
+                  key: ValueKey('pair_test_1'),
                   pairsCount: 1,
-                  actorNickname: 'أحمد',
                   quality: GameEffectsQuality.full,
                 ),
               ],
@@ -75,15 +73,19 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('CinematicKingRevealBanner renders 4-stage reveal and supports Skip button', (tester) async {
+  testWidgets(
+      'CinematicKingRevealBanner renders 4-stage reveal and supports Skip button',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
             body: CinematicKingRevealBanner(
-              loserName: 'محمود',
-              isCurrentUserLoser: true,
+              loserUid: 'loser',
+              loserAvatarId: 'avatar_2',
+              loserNickname: 'محمود',
+              isLocalPlayerLoser: true,
               quality: GameEffectsQuality.full,
             ),
           ),
@@ -91,13 +93,15 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('تخطي'), findsOneWidget);
-    await tester.tap(find.text('تخطي'));
-    await tester.pumpAndSettle();
+    expect(find.text('تخطي العرض'), findsOneWidget);
+    await tester.tap(find.text('تخطي العرض'));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('الشايب لبس فيك يا نجم! 👴'), findsOneWidget);
   });
 
-  testWidgets('AnimatedEgyptianCharacterAvatar, Victory, Defeat, and ChallengeReveal render properly', (tester) async {
+  testWidgets(
+      'AnimatedEgyptianCharacterAvatar, Victory, Defeat, and ChallengeReveal render properly',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Directionality(
@@ -108,23 +112,29 @@ void main() {
                 children: [
                   const AnimatedEgyptianCharacterAvatar(
                     avatarId: 'avatar_1',
-                    emoji: '☕',
-                    motionState: AvatarMotionState.yourTurn,
-                    visualTheme: GameVisualTheme.ahwaClassic,
+                    state: AvatarMotionState.yourTurn,
                     turnProgress: 0.75,
                   ),
                   const CinematicVictoryBanner(
-                    winnerName: 'أحمد',
-                    isCurrentUserWinner: true,
+                    winnerNickname: 'أحمد',
+                    winnerAvatarId: 'avatar_1',
+                    totalPoints: 12,
                   ),
                   const CinematicDefeatNotice(
-                    loserName: 'محمود',
-                    isCurrentUserLoser: true,
+                    loserNickname: 'محمود',
+                    isLocalPlayerLoser: true,
                   ),
                   ChallengeRevealAnimation(
-                    instanceId: 'ch_inst_1',
-                    challenge: kEgyptianChallengesCatalog.first,
-                    child: const Text('بطاقة الحكم'),
+                    challengeInstance: ActiveChallengeModel(
+                      instanceId: 'ch_inst_1',
+                      roundNumber: 1,
+                      loserUid: 'loser',
+                      loserNickname: 'محمود',
+                      challenge: kEgyptianChallengesCatalog.first,
+                      status: 'pending',
+                      redrawCount: 0,
+                    ),
+                    revealedBody: const Text('بطاقة الحكم'),
                   ),
                 ],
               ),
@@ -133,7 +143,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
     expect(find.text('مبروك يا أسطورة! 👑'), findsOneWidget);
     expect(find.text('بطاقة الحكم'), findsOneWidget);
   });
