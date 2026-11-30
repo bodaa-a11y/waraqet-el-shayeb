@@ -177,7 +177,7 @@ class _ChallengeV2PanelState extends State<ChallengeV2Panel> {
           if (prompt != null && !skipped) ...[
             const SizedBox(height: 10),
             TweenAnimationBuilder<double>(
-              key: ValueKey(offer.revision),
+              key: ValueKey('challenge-reveal-${offer.revision}'),
               tween: Tween(begin: motion ? 1 : 0, end: 1),
               duration:
                   motion ? Duration.zero : const Duration(milliseconds: 280),
@@ -257,7 +257,8 @@ class _ChallengeV2PanelState extends State<ChallengeV2Panel> {
               captureSupported &&
               (revealed || voting || complete))
             _ChallengeRecording(
-                key: ValueKey(offer.revision), round: offer.round),
+                key: ValueKey('challenge-reveal-${offer.revision}'),
+                round: offer.round),
         ],
       ),
     );

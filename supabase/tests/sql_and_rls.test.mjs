@@ -887,6 +887,15 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
       challenge_mode: "disabled", challenge_v2_level: "bold", title: "اختراع القعدة",
     });
 
+
+    const copied = (await db.query(
+      "select description from private.challenge_v2_catalog where level='bold' order by id limit 1"
+    )).rows[0].description.replaceAll(' ', '  ');
+    await db.query(
+      "insert into private.challenge_v2_custom(room_id,title,description,seconds) values($1,'حكم مكرر',$2,15)",
+      [roomId, copied]
+    );
+
     const act = (uid, op = "read", revision, extra) =>
       rpc("rpc_challenge_v2", { uid, roomId, op, revision, ...extra });
 
@@ -938,5 +947,11 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
       from private.challenge_v2_used where room_id=$1
     `, [roomId]);
     assert.deepEqual(used.rows[0], {num: 45, unique_ids: 45});
+    const repeatedCustom = await db.query(
+      "select 1 from private.challenge_v2_used u join private.challenge_v2_custom c on c.id=u.challenge_id where u.room_id=$1 and c.title='حكم مكرر'",
+      [roomId]
+    );
+    assert.equal(repeatedCustom.rows.length, 0);
+
   });
 });
