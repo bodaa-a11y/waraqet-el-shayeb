@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:el_shayeb_online/features/game/application/game_controller.dart';
 import 'package:el_shayeb_online/features/game/domain/bot_behavior.dart';
 import 'package:el_shayeb_online/features/game/domain/dart_rules_engine.dart';
+import 'package:el_shayeb_online/localization/ar_eg_strings.dart';
+import 'package:el_shayeb_online/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,7 +96,7 @@ void main() {
     expect(current().publicRound?.discardCount, 2);
     expect(current().publicRound?.isInitialPairsPhase, isTrue);
 
-    await controller.leaveRoom();
+    await controller.leaveCurrentRoom();
     await tester.pump(const Duration(seconds: 10));
     expect(current().room, isNull);
     expect(current().botCue, isNull);
@@ -124,7 +127,7 @@ void main() {
         BotPersonality.values.map((bot) => bot.name));
     expect(room.players.skip(1).map((player) => player.avatarId).toSet(),
         hasLength(5));
-    await controller.leaveRoom();
+    await controller.leaveCurrentRoom();
   });
 
   testWidgets(
@@ -194,6 +197,46 @@ void main() {
           BotStage.drawing,
           BotStage.discarding
         ]));
-    await controller.leaveRoom();
+    await controller.leaveCurrentRoom();
+  });
+
+  testWidgets(
+      'small screen starts professional practice from the production home',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'shayeb_sound': false,
+      'shayeb_haptics': false,
+      'shayeb_reduced_motion': true,
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+        const ProviderScope(child: ElShayebOnlineApp(skipOnboarding: true)));
+    await tester.pumpAndSettle();
+    final practice = find.text('تمرّن مع الكمبيوتر');
+    await tester.scrollUntilVisible(practice, 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(practice);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'محترف'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '6'));
+    await tester.tap(find.text('ادخل قعدة التدريب'));
+    await tester.pumpAndSettle();
+    expect(find.text('المعلم صبري'), findsOneWidget);
+    final context = tester.element(find.byType(ElShayebOnlineApp));
+    final game = ProviderScope.containerOf(context);
+    final start = find.text(ArEgStrings.startGameBtn);
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    final session = game.read(activeGameSessionProvider);
+    expect(session.room!.players, hasLength(6));
+    expect(session.botDifficulty, BotDifficulty.professional);
+    expect(find.text('المعلم بيراجع ورقه…'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await game.read(activeGameSessionProvider.notifier).leaveCurrentRoom();
+    await tester.pumpAndSettle();
   });
 }
