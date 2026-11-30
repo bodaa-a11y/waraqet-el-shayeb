@@ -85,11 +85,11 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
     });
   }
 
-  Future<void> _openPracticeSetup() async {
+  Future<void> _openPracticeSetup(BuildContext pageContext) async {
     var difficulty = BotDifficulty.medium;
     var players = 4;
     final setup = await showModalBottomSheet<(BotDifficulty, int)>(
-      context: context,
+      context: pageContext,
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
@@ -306,7 +306,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
           onJoinByCode: () => setState(() => _stage = AppRouteStage.joinByCode),
           onBrowsePublicRooms: () =>
               setState(() => _stage = AppRouteStage.publicRooms),
-          onStartQuickPractice: _openPracticeSetup,
+          onStartQuickPractice: () => _openPracticeSetup(context),
           onOpenHowToPlay: () =>
               setState(() => _stage = AppRouteStage.howToPlay),
           onOpenChallenges: () =>
