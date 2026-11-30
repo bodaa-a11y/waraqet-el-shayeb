@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:el_shayeb_online/features/challenges/domain/challenge_v2.dart';
 import 'package:el_shayeb_online/features/challenges/presentation/challenge_v2_panel.dart';
 import 'package:el_shayeb_online/theme/cafe_style.dart';
+import 'package:el_shayeb_online/theme/shayeb_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -70,7 +71,9 @@ void main() {
     await tester.pumpWidget(RepaintBoundary(
       key: boundary,
       child: MaterialApp(
-        theme: ThemeData(fontFamily: _capture ? 'NotoSansArabic' : 'Ahem'),
+        debugShowCheckedModeBanner: false,
+        theme:
+            _capture ? ShayebTheme.buildTheme() : ThemeData(fontFamily: 'Ahem'),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
