@@ -484,11 +484,8 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                                     BotStage.discarding))
                                       Positioned.fill(
                                         child: _BotCardFlight(
-                                          key: ValueKey((
-                                            cue.actor.id,
-                                            cue.stage,
-                                            pub.version
-                                          )),
+                                          key: ValueKey(
+                                              (cue.actor.id, cue.stage)),
                                           start: _botSeatAlignment(
                                             cue.stage == BotStage.drawing
                                                 ? pub.drawTargetId
