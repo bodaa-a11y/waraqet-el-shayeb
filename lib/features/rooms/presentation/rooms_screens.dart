@@ -5,6 +5,7 @@ import '../../../localization/ar_eg_strings.dart';
 import '../../../shayeb_game_bridge.dart';
 import '../../../theme/shayeb_theme.dart';
 import '../../game/application/game_controller.dart';
+import '../../challenges/domain/challenge_v2.dart';
 
 class CreateRoomScreen extends ConsumerStatefulWidget {
   const CreateRoomScreen({
@@ -27,6 +28,8 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   String _direction = 'clockwise';
   String _visibility = 'private';
   String _challengeMode = 'every_round';
+  String _challengeLevel = 'fun';
+  final List<Map<String, dynamic>> _customChallenges = [];
   int _turnTimerSeconds = 45;
   bool _localPracticeMode = false;
 
@@ -36,22 +39,35 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
     super.dispose();
   }
 
+  Future<void> _addChallenge() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => const _CustomChallengeDialog(),
+    );
+    if (result != null && mounted) {
+      setState(() => _customChallenges.add(result));
+    }
+  }
+
   Future<void> _submit() async {
     final profile = ref.read(playerProfileProvider);
     final title = _titleController.text.trim().isEmpty
         ? 'قعدة ${profile.nickname}'
         : _titleController.text.trim();
-    final roomId =
-        await ref.read(activeGameSessionProvider.notifier).createRoom(
-              title: title,
-              maxPlayers: _maxPlayers,
-              totalRounds: _totalRounds,
-              direction: _direction,
-              visibility: _visibility,
-              challengeMode: _challengeMode,
-              turnTimerSeconds: _turnTimerSeconds,
-              localPracticeMode: _localPracticeMode,
-            );
+    final roomId = await ref
+        .read(activeGameSessionProvider.notifier)
+        .createRoom(
+          title: title,
+          maxPlayers: _maxPlayers,
+          totalRounds: _totalRounds,
+          direction: _direction,
+          visibility: _visibility,
+          challengeMode: _challengeMode,
+          challengeLevel: _challengeMode == 'disabled' ? null : _challengeLevel,
+          customChallenges: _customChallenges,
+          turnTimerSeconds: _turnTimerSeconds,
+          localPracticeMode: _localPracticeMode,
+        );
     if (roomId != null && mounted) {
       widget.onRoomCreated(roomId);
     }
@@ -205,6 +221,43 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
+
+                      if (!_localPracticeMode &&
+                          _challengeMode != 'disabled') ...[
+                        const Text('مستوى الأحكام'),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final level in challengeLevels.entries)
+                              ChoiceChip(
+                                label: Text(level.value),
+                                selected: _challengeLevel == level.key,
+                                onSelected: (_) => setState(
+                                  () => _challengeLevel = level.key,
+                                ),
+                              ),
+                          ],
+                        ),
+                        for (final item in _customChallenges)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(item['title'] as String),
+                            subtitle: Text(item['description'] as String),
+                            trailing: TextButton(
+                              onPressed: () => setState(
+                                  () => _customChallenges.remove(item)),
+                              child: const Text('حذف'),
+                            ),
+                          ),
+                        if (_customChallenges.length < 12)
+                          TextButton(
+                            onPressed: _addChallenge,
+                            child: const Text('اكتب حكم للقعدة'),
+                          ),
+                        const SizedBox(height: 16),
+                      ],
 
                       // Visibility
                       const Text(
@@ -630,4 +683,87 @@ class PublicRoomsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _CustomChallengeDialog extends StatefulWidget {
+  const _CustomChallengeDialog();
+
+  @override
+  State<_CustomChallengeDialog> createState() => _CustomChallengeDialogState();
+}
+
+class _CustomChallengeDialogState extends State<_CustomChallengeDialog> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  int _seconds = 0;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('حكم من عندك'),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _title,
+                  maxLength: 60,
+                  decoration: const InputDecoration(labelText: 'اسم الحكم'),
+                  validator: (value) => (value ?? '').trim().length < 2
+                      ? 'اكتب اسم من حرفين على الأقل'
+                      : null,
+                ),
+                TextFormField(
+                  controller: _description,
+                  maxLength: 240,
+                  maxLines: 3,
+                  decoration:
+                      const InputDecoration(labelText: 'اللاعب هيعمل إيه؟'),
+                  validator: (value) => (value ?? '').trim().length < 5
+                      ? 'اكتب توضيح من خمس حروف على الأقل'
+                      : null,
+                ),
+                DropdownButtonFormField<int>(
+                  initialValue: _seconds,
+                  decoration: const InputDecoration(labelText: 'مدة التنفيذ'),
+                  items: [
+                    for (final seconds in [0, 15, 30, 45, 60, 90])
+                      DropdownMenuItem(
+                          value: seconds,
+                          child: Text(
+                              seconds == 0 ? 'بدون مؤقت' : '$seconds ثانية')),
+                  ],
+                  onChanged: (seconds) =>
+                      setState(() => _seconds = seconds ?? 0),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('رجوع')),
+          FilledButton(
+            onPressed: () {
+              if (!_form.currentState!.validate()) return;
+              Navigator.pop(context, {
+                'title': _title.text.trim(),
+                'description': _description.text.trim(),
+                'seconds': _seconds,
+              });
+            },
+            child: const Text('أضف الحكم'),
+          ),
+        ],
+      );
 }

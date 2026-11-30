@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+ <defs>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#f7dbad"/><stop offset=".48" stop-color="#ca8a62"/><stop offset="1" stop-color="#97553b"/>
+  </linearGradient>
+  <linearGradient id="wine" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#8d4b60"/><stop offset="1" stop-color="#462237"/>
+  </linearGradient>
+ </defs>
+ <ellipse cx="62" cy="87" rx="43" ry="8" fill="#21161e" opacity=".37"/>
+ <g transform="rotate(-18 44 51)">
+  <rect x="16" y="25" width="45" height="62" rx="8" fill="#5d292d"/>
+  <rect x="15" y="22" width="45" height="62" rx="7" fill="url(#brass)"/>
+  <rect x="19" y="26" width="37" height="54" rx="5" fill="url(#wine)"/>
+  <path d="m37 37 13 15-13 17-13-17z" fill="none" stroke="#d39d77" stroke-width="1.5"/>
+ </g>
+ <g transform="rotate(13 73 49)">
+  <rect x="49" y="21" width="49" height="68" rx="8" fill="#875548"/>
+  <rect x="48" y="17" width="49" height="68" rx="8" fill="#fff1d6"/>
+  <rect x="53" y="22" width="39" height="58" rx="5" fill="none" stroke="#d2a27e"/>
+  <path d="m72 32 5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#794150"/>
+  <path d="m72 35 4 9 9 1-7 7 2 9-8-5-8 5 2-9-7-7 9-1z" fill="url(#brass)"/>
+  <path d="m62 70 10 4 10-4" fill="none" stroke="#ad6e57" stroke-width="1.6" stroke-linecap="round"/>
+ </g>
+ <path d="M24 13v13m-6-7h12m69-10v12m-6-6h12" fill="none" stroke="#d9aa83" stroke-width="2" stroke-linecap="round"/>
+</svg>

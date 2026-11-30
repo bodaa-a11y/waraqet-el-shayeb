@@ -1,0 +1,1202 @@
+[
+  {
+    "id": "v2_001",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "إذاعة القعدة",
+    "description": "قول نشرة عاجلة عن اختفاء آخر بسكوتة من الطبق."
+  },
+  {
+    "id": "v2_002",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "نداء المحطة",
+    "description": "أعلن عن وصول قطر «الشايب» لمحطة الصالون من غير ما تضحك."
+  },
+  {
+    "id": "v2_003",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "دليل الغلاية",
+    "description": "قلّد صوت غلاية واطلب من القعدة تخمّن الميّه غليت ولا لأ."
+  },
+  {
+    "id": "v2_004",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "رقم خدمة القهوة",
+    "description": "سجّل ترحيب خدمة عملاء لزبون عايز شاي من غير كباية."
+  },
+  {
+    "id": "v2_005",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "صوت الحذاء",
+    "description": "اعمل صوت جزمة بتتمشى وتتخانق مع شبشب."
+  },
+  {
+    "id": "v2_006",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "الساعة المزنوقة",
+    "description": "قول الوقت بصوت ساعة منبّهة متأخرة على شغلها."
+  },
+  {
+    "id": "v2_007",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "عصافير الدليفري",
+    "description": "بلّغنا إن الطلب وصل بصوت عصفور مستعجل."
+  },
+  {
+    "id": "v2_008",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "ناقص ملعقة",
+    "description": "اطرح سؤال «فين المعلقة؟» بثلاث نبرات مختلفة."
+  },
+  {
+    "id": "v2_009",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "المكروفون الكحيان",
+    "description": "ابدأ تقديم ماتش وقلّد صوت مايك بيفصل لمدة خمس ثواني."
+  },
+  {
+    "id": "v2_010",
+    "level": "fun",
+    "category": "voice",
+    "seconds": 15,
+    "title": "شاي من المستقبل",
+    "description": "اتكلم بصوت روبوت بيطلب اتنين شاي وواحد ينسون."
+  },
+  {
+    "id": "v2_011",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "مزاد الكرسي",
+    "description": "اعمل مزاد على كرسي خيالي وهو لسه مكسور."
+  },
+  {
+    "id": "v2_012",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "مطعم البطاطس",
+    "description": "خد طلب زبون خيالي في مطعم بيبيع البطاطس بالنص."
+  },
+  {
+    "id": "v2_013",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "الباب العنيد",
+    "description": "مثّل إنك بتقنع باب خيالي إنه يفتح من غير مفتاح."
+  },
+  {
+    "id": "v2_014",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "بائع الغيوم",
+    "description": "بيع سحابة صغيرة لحد متردد عشان هتمطر على بدلة العيد."
+  },
+  {
+    "id": "v2_015",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "حارس الكوتشينة",
+    "description": "امثّل حارس بيحمي ورقة عادية كأنها قطعة أثرية."
+  },
+  {
+    "id": "v2_016",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "رئيس لجنة المخلل",
+    "description": "افتح اجتماع سريع للجنة بتحدد عدد المخللات لكل ساندوتش."
+  },
+  {
+    "id": "v2_017",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "طابور اللب",
+    "description": "امثّل دور موظف بيقسم كيس لب بالعدل بين اتنين."
+  },
+  {
+    "id": "v2_018",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "صيانة الريموت",
+    "description": "اشرح كفني عظيم علاج ريموت بيغيّر القناة من تلقاء نفسه."
+  },
+  {
+    "id": "v2_019",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "الدكتور ساندوتش",
+    "description": "مثّل كشف على ساندوتش خيالي عنده أزمة حشو."
+  },
+  {
+    "id": "v2_020",
+    "level": "fun",
+    "category": "acting",
+    "seconds": 20,
+    "title": "مدير القمر",
+    "description": "اقنع القمر إنه ييجي الشغل بدري عشان الشيفت متأخر."
+  },
+  {
+    "id": "v2_021",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "حركة المروحة",
+    "description": "بإيديك بس اعمل مروحة بتبدأ ببطء وبتسرّع."
+  },
+  {
+    "id": "v2_022",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "رقصة معالق",
+    "description": "اخترع حركة من خطوتين بإيديك كإن معلقتين بيرقصوا."
+  },
+  {
+    "id": "v2_023",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "تحية التعادل",
+    "description": "ابتكر تحية سريعة للّي لعب حلو بس نقاطه زي نقطك."
+  },
+  {
+    "id": "v2_024",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "تصفيق ساكت",
+    "description": "مثّل تشجيع مدرج كامل من غير ما تطلع صوت."
+  },
+  {
+    "id": "v2_025",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "إشارة آخر كوب",
+    "description": "اعمل إشارة سرية معناها «سيب لي آخر كوب شاي»."
+  },
+  {
+    "id": "v2_026",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "ماشي على الزرار",
+    "description": "مثّل بإصبعين شخص بيعدّي على أزرار ريموت ضخمة."
+  },
+  {
+    "id": "v2_027",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "نبضة القهوة",
+    "description": "ابدأ إيقاع خفيف بإيدك وخلّي القعدة تكمّل الضربة الأخيرة."
+  },
+  {
+    "id": "v2_028",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "راقص كرسي",
+    "description": "اعمل حركة كتف صغيرة وإنت قاعد كإن الكرسي بيعلّمك الرقص."
+  },
+  {
+    "id": "v2_029",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "رحلة صحن",
+    "description": "مثّل حركة صحن خيالي بيتزحلق وبتنقذه في آخر لحظة."
+  },
+  {
+    "id": "v2_030",
+    "level": "fun",
+    "category": "movement",
+    "seconds": 15,
+    "title": "عرائس الكافيه",
+    "description": "حرّك صوابعك كأن قهوجي وزبون بيتفاهموا بدون كلام."
+  },
+  {
+    "id": "v2_031",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "المعلق المتحمس",
+    "description": "علّق على كباية شاي بتتحرك من يمين الترابيزة لشمالها."
+  },
+  {
+    "id": "v2_032",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "مدرّس الطباشير",
+    "description": "اشرح الكوتشينة لسبورة خيالية بتسأل أسئلة كتير."
+  },
+  {
+    "id": "v2_033",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "ناقد البسكوت",
+    "description": "قيّم صوت قرمشة بسكوتة متخيّلة زي مسابقة طبخ."
+  },
+  {
+    "id": "v2_034",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "خبير الألوان",
+    "description": "امثّل خبير بيشرح الفرق بين لونين هو اخترعهم حالًا."
+  },
+  {
+    "id": "v2_035",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "الشيف المستعجل",
+    "description": "قلّد شيف بيتشرح له الريسبي بعد ما الأكل خلص."
+  },
+  {
+    "id": "v2_036",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "حكواتي الإسكندرية",
+    "description": "احكي جملة عن ورقة عايزة تصيّف جنب البحر."
+  },
+  {
+    "id": "v2_037",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "سمسار العصافير",
+    "description": "قلّد سمسار بيعرض عُش بإطلالة ممتازة على البلكونة."
+  },
+  {
+    "id": "v2_038",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "مسؤول الطلبات",
+    "description": "زي نداء مطعم، نادي على صاحب طلب مكوّن من كارتين متطابقين."
+  },
+  {
+    "id": "v2_039",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "ناقد الأفلام الصامتة",
+    "description": "راجع فيلم خيالي بطله ريموت ومفيهوش أي حوار."
+  },
+  {
+    "id": "v2_040",
+    "level": "fun",
+    "category": "imitation",
+    "seconds": 20,
+    "title": "رسّام برنامج أطفال",
+    "description": "وصف لوحة ما رسمتهاش كأنك بتقدّمها في برنامج أطفال."
+  },
+  {
+    "id": "v2_041",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "اختراع الحلو",
+    "description": "اخترع اسم حلوى فيها عنصرين مستحيل يتحطوا سوا."
+  },
+  {
+    "id": "v2_042",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "كلمة السر",
+    "description": "ابتكر باسورد للقعدة من كلمتين ملهمش علاقة بالكوتشينة."
+  },
+  {
+    "id": "v2_043",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "منيو الغد",
+    "description": "سمّي ثلاث مشروبات على أسماء حركات الكوتشينة."
+  },
+  {
+    "id": "v2_044",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "حقيبة العفش",
+    "description": "قول تلات حاجات مضحكة تخلي الشايب يسافر بمقعد كامل."
+  },
+  {
+    "id": "v2_045",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "الإعلان السريع",
+    "description": "أعلن في عشر ثواني عن شراب بيضيع منه فردته بنفسه."
+  },
+  {
+    "id": "v2_046",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "لغز ترابيزة",
+    "description": "اسأل سؤال جوابه «ترابيزة» من غير كلمة خشب أو ورق."
+  },
+  {
+    "id": "v2_047",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "حكمة آخر كرسي",
+    "description": "اختلق حكمة قصيرة عن حد جه بدري وملاقاش كرسي."
+  },
+  {
+    "id": "v2_048",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "اسم قعدة غريب",
+    "description": "اقترح اسم لقعدة فيها لاعب بينسى ورقه كل دقيقتين."
+  },
+  {
+    "id": "v2_049",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "نكتة من كلمتين",
+    "description": "قول كلمتين عاديين وحوّلهم لعنوان نكتة."
+  },
+  {
+    "id": "v2_050",
+    "level": "fun",
+    "category": "comedy",
+    "seconds": 15,
+    "title": "جملة الصفارة",
+    "description": "الحق اختم الجملة بكلمة «طربوش» من غير أي تمهيد."
+  },
+  {
+    "id": "v2_051",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "الطربوش الهارب",
+    "description": "قدّم اعتذار رسمي للطربوش عشان سبت الشايب يكسبك."
+  },
+  {
+    "id": "v2_052",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "تحية الضيف المجهول",
+    "description": "ارحّب بمعلقة خيالية كأنها ضيفة شرف مارفضتش دعوتك."
+  },
+  {
+    "id": "v2_053",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "راديو المقلوب",
+    "description": "اقرأ عنوان خبر خيالي بنبرة مذيع مرتبك وهو بيصلّح جملته."
+  },
+  {
+    "id": "v2_054",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "أوبرا المخلل",
+    "description": "غنّي طلب مخلل على جملة لحنية من اختراعك."
+  },
+  {
+    "id": "v2_055",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "التسجيل الفاشل",
+    "description": "اتكلّم كإنك مسجل رسالة ترحيب وبتعيد كلمة «أهلًا» كل شوية."
+  },
+  {
+    "id": "v2_056",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "مؤتمر المنبّه",
+    "description": "اعلن إنك بتحترم المنبّه بس مش بتوافقه على الساعة."
+  },
+  {
+    "id": "v2_057",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "إنذار البسكوتة",
+    "description": "قلّد نظام أمان بيعلن محاولة تهريب بسكوتة من المطبخ."
+  },
+  {
+    "id": "v2_058",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "ثلاث شخصيات",
+    "description": "قل «مين نزّل الجوز؟» بصوت مذيع وطفل خيالي وروبوت."
+  },
+  {
+    "id": "v2_059",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "الجرس الحساس",
+    "description": "امثّل جرس باب بيتكسف من رنته وبيشرح سببها."
+  },
+  {
+    "id": "v2_060",
+    "level": "awkward",
+    "category": "voice",
+    "seconds": 20,
+    "title": "الإذاعة الداخلية",
+    "description": "نادي على كوباية ضايعة في مول خيالي بصوت جاد."
+  },
+  {
+    "id": "v2_061",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "خطاب خسارة فخم",
+    "description": "اتسلّم جايزة خيالية للخاسر واشكر الكرسي اللي وقف جنبك."
+  },
+  {
+    "id": "v2_062",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "العريس الكوتشينة",
+    "description": "امثّل ورقة تحتفل إنها لقت جوز في صالة أفراح خيالية."
+  },
+  {
+    "id": "v2_063",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "التصريح الصحفي",
+    "description": "اعقد مؤتمر عاجل تنفي فيه اتهامك بأنك بتخزن البسكوت."
+  },
+  {
+    "id": "v2_064",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "دعاية المقشة",
+    "description": "مسّك مقشة خيالية وبيعها على أساس إنها وكيلتك في الماتش."
+  },
+  {
+    "id": "v2_065",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "مراسل الترابيزة",
+    "description": "قابل ترابيزة خيالية واسألها اتخضّت ليه من نزول الورق."
+  },
+  {
+    "id": "v2_066",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "بيتزا للملك",
+    "description": "مثّل طباخ بيحاول يقنع الشايب إنه يدفع تمن الإكسترا جبنة."
+  },
+  {
+    "id": "v2_067",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "الكاميرا المكسوفة",
+    "description": "قدّم نشرة طقس لكاميرا خيالية رافضة تتفتح عشان الجو."
+  },
+  {
+    "id": "v2_068",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "المعلم والتلميذ",
+    "description": "اتخانق مع قلم خيالي عشان كتب لك اسمه بدل اسمك."
+  },
+  {
+    "id": "v2_069",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "وكيل الشؤون",
+    "description": "املأ طلب خيالي عشان تبرّر ضحكتك في وقت غير مناسب."
+  },
+  {
+    "id": "v2_070",
+    "level": "awkward",
+    "category": "acting",
+    "seconds": 25,
+    "title": "مقابلة الكوباية",
+    "description": "اعمل إنترفيو لوظيفة كباية وخلي سؤال المرتب عن كمية الشاي."
+  },
+  {
+    "id": "v2_071",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "التحية الرسمية",
+    "description": "امثّل تحية ملكية لآخر ورقة في الرزمة وهي مش واخدة بالها."
+  },
+  {
+    "id": "v2_072",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "رقصة الكرسي المقلوب",
+    "description": "من مكانك اعمل حركة بإيديك تبدأ ملكية وتنتهي بكسوف."
+  },
+  {
+    "id": "v2_073",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "سجادة المشاهير",
+    "description": "اعمل وقفة صورة على سجادة حمراء خيالية وإنت قاعد."
+  },
+  {
+    "id": "v2_074",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "مشية الكارت",
+    "description": "مثّل بإصبعين مشية كارت فاكر نفسه مشهور جدًا."
+  },
+  {
+    "id": "v2_075",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "الساعة المتوترة",
+    "description": "استخدم إيديك كعقارب ساعة بتحاول تتأخر من غير ما حد يلاحظ."
+  },
+  {
+    "id": "v2_076",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "رقصة الفلوس الفكة",
+    "description": "اخترع حركة كتف من ثانيتين تناسب واحد لقى فكة مش بتاعته."
+  },
+  {
+    "id": "v2_077",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "رقص الموبايل",
+    "description": "اعمل إشارة بإيديك لمحاكاة شاشة موبايل فرحان إن شحنه زاد."
+  },
+  {
+    "id": "v2_078",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "الفانوس الكسول",
+    "description": "مثّل فانوس خيالي بيتعلّم حركة رقص وسرعته نص العادي."
+  },
+  {
+    "id": "v2_079",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "مراجعة الحركة",
+    "description": "اعمل ثلاث تحيات مختلفة، وخلي اللي معاك يختار أشيك واحدة."
+  },
+  {
+    "id": "v2_080",
+    "level": "awkward",
+    "category": "movement",
+    "seconds": 20,
+    "title": "القهوة البطيئة",
+    "description": "اعمل حركة بطئية لتقليب الشاي كأنها نهائي بطولة."
+  },
+  {
+    "id": "v2_081",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "معلق لعبة الكراسي",
+    "description": "اشرح نقلة كرسي خيالي زي تعليق على هدف في النهائي."
+  },
+  {
+    "id": "v2_082",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "خبير الأساطير",
+    "description": "قلّد وثائقي بيحكي عن سبب اختفاء شباشب البيت."
+  },
+  {
+    "id": "v2_083",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "مراجع الحظ",
+    "description": "امثّل ناقد بيقيّم الحظ في القعدة من نجمة لخمس."
+  },
+  {
+    "id": "v2_084",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "البواب الشعران",
+    "description": "قلّد حارس عمارة خيالي بيقول تعليمات الباب بيتين شعر."
+  },
+  {
+    "id": "v2_085",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "استاذ الشاي",
+    "description": "اشرح لسائل بجدية ليه التقليب عكس الاتجاه قرار مصيري."
+  },
+  {
+    "id": "v2_086",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "مذيع المواصلات",
+    "description": "اعمل إعلان موقف لوسيلة مواصلات مصممة لكوبايات الشاي."
+  },
+  {
+    "id": "v2_087",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "شيخ الميكانيكا",
+    "description": "قلّد خبير بيصلّح غطا حلة وبيتكلم عن صيانة سنوية."
+  },
+  {
+    "id": "v2_088",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "فنان الأكل",
+    "description": "قلّد فنان بيوصف رسمته الجديدة «بصلتين عند الإشارة»."
+  },
+  {
+    "id": "v2_089",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "المتحدث السريع",
+    "description": "جاوب عن خسارتك زي مقابلة رياضية، ممنوع تقول «الحظ»."
+  },
+  {
+    "id": "v2_090",
+    "level": "awkward",
+    "category": "imitation",
+    "seconds": 25,
+    "title": "محامي الكبريت",
+    "description": "اعمل مرافعة دفاعًا عن كبريتة خيالية إتفصلت من العلبة."
+  },
+  {
+    "id": "v2_091",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "جايزة الوقعة",
+    "description": "اكتب عنوانًا مضحكًا لميدالية اللي لبس فيه الشايب."
+  },
+  {
+    "id": "v2_092",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "اعتراف الترابيزة",
+    "description": "قول اعترافًا خياليًا صغيرًا عن عادة غريبة لكوباية الشاي."
+  },
+  {
+    "id": "v2_093",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "شهادة الميلاد",
+    "description": "اخترع اسم كامل للكارت اللي خسر وآخر حرف يبقى نون."
+  },
+  {
+    "id": "v2_094",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "إعلان إجازة",
+    "description": "اطلب من القعدة إجازة من خسارة الجولة بطريقة مضحكة."
+  },
+  {
+    "id": "v2_095",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "تسمية الثنائي",
+    "description": "ادّي أي زوج كروت اسم فرقة موسيقية مصرية خيالية."
+  },
+  {
+    "id": "v2_096",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "معايدة غلط",
+    "description": "قول تهنئة «كل سنة وإنت طيب» لكرسي بمناسبة عرفها دلوقتي."
+  },
+  {
+    "id": "v2_097",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "رسالة الجار",
+    "description": "ارتجل ردًا على جار بيتهم الشايب إنه بيضحك في وقت متأخر."
+  },
+  {
+    "id": "v2_098",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "لوحة المرور",
+    "description": "اخترع لافتة مرور تناسب موقف الشايب في آخر الجولة."
+  },
+  {
+    "id": "v2_099",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "معلومة مؤكدة",
+    "description": "قدّم معلومة مختلقة عن الكوتشينة وابدأ «أثبت العلماء»."
+  },
+  {
+    "id": "v2_100",
+    "level": "awkward",
+    "category": "comedy",
+    "seconds": 20,
+    "title": "مسمى الشغل",
+    "description": "اخترع مسمى وظيفيًا لمهنة إزالة التوتر من الكروت."
+  },
+  {
+    "id": "v2_101",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "إذاعة تلات موجات",
+    "description": "قدم نفس الخبر بصوت طقطقة راديو ومذيع وعميل بيتصل."
+  },
+  {
+    "id": "v2_102",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "دوبلاج الشايب",
+    "description": "روّح صوتيًا لشخصية الشايب من خجول لمذيع لخبير قهوة في جملة."
+  },
+  {
+    "id": "v2_103",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "سهرة على الهوا",
+    "description": "امسك برنامج إذاعي خيالي وأجب سؤال متصل بلسان شخصيتين."
+  },
+  {
+    "id": "v2_104",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "كلمة من غير وقف",
+    "description": "احكِ عن قعدة خيالية عشر ثواني من غير «آه» أو «يعني»."
+  },
+  {
+    "id": "v2_105",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "مطرب القعدة",
+    "description": "غني جملة من تأليفك عنوانها «رجعوني للقعدة الكبيرة»."
+  },
+  {
+    "id": "v2_106",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "النشرة المكسّرة",
+    "description": "قدم ثلاث أخبار طريفة، وكل خبر بنبرة بتخالف اللي قبله."
+  },
+  {
+    "id": "v2_107",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "سباق أصوات",
+    "description": "استعمل صوتين بإيديك وصوتك لتمثيل سباق ورقتين لقب النهاية."
+  },
+  {
+    "id": "v2_108",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "راوي الأحد",
+    "description": "احكي عن كارت بيضيع من الورق وبعدين اعمل صوت الباب اللي منعه."
+  },
+  {
+    "id": "v2_109",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "المذيع والروبوت",
+    "description": "اعمل حوارًا صوتيًا بين مذيع وروبوت اللي بيرد عليه بكلمتين دايمًا."
+  },
+  {
+    "id": "v2_110",
+    "level": "bold",
+    "category": "voice",
+    "seconds": 25,
+    "title": "فاصل موسيقي",
+    "description": "اجمع بصوتك إيقاع ولقب مضحك لأي كارت وقولهم مرتين."
+  },
+  {
+    "id": "v2_111",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "مناظرة الفلوس الفكة",
+    "description": "مثّل شخصيتين بيتناقشوا هل الفكة تستحق كرسيا لوحدها."
+  },
+  {
+    "id": "v2_112",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "فيلم النهاية المفتوحة",
+    "description": "ابتكر مشهد فيه اثنين بيدوروا على الشايب ونهايته مفاجأة."
+  },
+  {
+    "id": "v2_113",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "اجتماع تلات كراسي",
+    "description": "امثّل رئيس وموظف وكرسي ناطق في اجتماع واحد."
+  },
+  {
+    "id": "v2_114",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "خطبة الكارت",
+    "description": "قدم خطابًا دراميًا لورقة بتفكّر تسيب الرزمة بعد سنين خدمة."
+  },
+  {
+    "id": "v2_115",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "مسابقة الطربوش",
+    "description": "مثّل مذيعًا ومتسابقًا وعرّفهم على مسابقة بيع طرابيش غير مرئية."
+  },
+  {
+    "id": "v2_116",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "دقيقة مع الرزمة",
+    "description": "اعمل إعلان شبابي وبعده اعترف لنفسك إنه إعلان غريب."
+  },
+  {
+    "id": "v2_117",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "استجواب الشاي",
+    "description": "قُم بدور محقق وكوباية متهمة وضح سبب الميّه الباردة."
+  },
+  {
+    "id": "v2_118",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "مهمة في القهوة",
+    "description": "مثّل عميلًا سريًا بيحاول يطلب عصير وهو بيقول أسماء الكوتشينة."
+  },
+  {
+    "id": "v2_119",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "حفل توزيع النقط",
+    "description": "مثّل مقدم حفل ومهندس صوت بيقاطع المقدم بملاحظات مسلية."
+  },
+  {
+    "id": "v2_120",
+    "level": "bold",
+    "category": "acting",
+    "seconds": 35,
+    "title": "محكمة القعدة",
+    "description": "العب دور القاضي والشاهد لمدّة نص دقيقة في قضية كارت راح غلط."
+  },
+  {
+    "id": "v2_121",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "رقصة من العلامات",
+    "description": "من مكانك اخترع حركة لكل نوع كارت وادمجهم في أربع حركات."
+  },
+  {
+    "id": "v2_122",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "إعلان صامت",
+    "description": "امثّل بدون كلام إعلانًا عن شاي بيخليك تعرف اسم الكارت."
+  },
+  {
+    "id": "v2_123",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "كاتم ضحك المدرج",
+    "description": "اعمل إحماء مشجّع صامت ومدته عشر ثواني من غير حركة كبيرة."
+  },
+  {
+    "id": "v2_124",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "وصف بالإشارة",
+    "description": "خلّي القعدة تخمّن كلمة «شايب» من تعبيرات الوجه والإيد."
+  },
+  {
+    "id": "v2_125",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "أوركسترا القهوة",
+    "description": "قُد أوركسترا خيالية بالإشارة من المقدمة لنغمة النهاية."
+  },
+  {
+    "id": "v2_126",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "فرقة يد واحدة",
+    "description": "اعمل رقصة بإيد واحدة بخمس حركات وتكرار للحركة الأولى."
+  },
+  {
+    "id": "v2_127",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "معركة الريموتات",
+    "description": "بإيدينك مثّل ريموتين بيتنازعوا على قناة رياضية خيالية."
+  },
+  {
+    "id": "v2_128",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "حفل الحاجب",
+    "description": "اعمل تلات تعبيرات وش متتالية لواحد شاف الديلر بيتغيّر."
+  },
+  {
+    "id": "v2_129",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "لقطة الإعادة",
+    "description": "مثّل سقوط كارت بإيدك وبعدين اعمل إعادة صامتة بالحركة البطيئة."
+  },
+  {
+    "id": "v2_130",
+    "level": "bold",
+    "category": "movement",
+    "seconds": 30,
+    "title": "تتويج بطيء",
+    "description": "امثّل تتويج لاعب خيالي بالحركة البطيئة من غير ما تقوم."
+  },
+  {
+    "id": "v2_131",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "برنامج المقالب المحترم",
+    "description": "قدّم حلقة مقلب خيالي: البسكوت عارف إن الشاي بيشوفه."
+  },
+  {
+    "id": "v2_132",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "قاضي المواهب",
+    "description": "قلّد لجنة تحكيم خيالية بتدي رأيين متضادين في شكل كارت."
+  },
+  {
+    "id": "v2_133",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "المدرب والإدارة",
+    "description": "قلّد محادثة بين مدير ومدرب بعد خسارة بطولة الكوتشينة."
+  },
+  {
+    "id": "v2_134",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "جولة وثائقية",
+    "description": "احكِ زي راوي وثائقي ازاي كارت بيختار صديقه ع القهوة."
+  },
+  {
+    "id": "v2_135",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "صدمة التاجر",
+    "description": "قلّد صوت تاجر اكتشف إن بضائع محله كلها كروت مقلوبة."
+  },
+  {
+    "id": "v2_136",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "نجمة الاستوديو",
+    "description": "قدم مقابلة مع شخصية خيالية مشهورة في إخفاء ملاعق الشاي."
+  },
+  {
+    "id": "v2_137",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "خبراء من حتتين",
+    "description": "قدّم رأيين من خبيرين مختلفين عن سبب خسارة الشايب."
+  },
+  {
+    "id": "v2_138",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "فني الإضاءة",
+    "description": "امثّل فني إضاءة بيشرح للجمهور ليه كارت واحد بس تحت النور."
+  },
+  {
+    "id": "v2_139",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "الناقد البارد",
+    "description": "راجع مشهد خسارتك بأسلوب ناقد أفلام عايز نهاية سعيدة."
+  },
+  {
+    "id": "v2_140",
+    "level": "bold",
+    "category": "imitation",
+    "seconds": 30,
+    "title": "المقدم الجاد جدًا",
+    "description": "قلّد مذيع مسابقات بيقدّم جائزة «أحسن جوز متطابق»."
+  },
+  {
+    "id": "v2_141",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "قصيدة بعناوين",
+    "description": "ارتجل سطرين شعر فيهما «طربوش» و«فنجان» و«مفتاح»."
+  },
+  {
+    "id": "v2_142",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "اسكتش من اختيارهم",
+    "description": "اطلب من اللاعبين كلمة عادية وحوّلها لإعلان مضحك في عشرين ثانية."
+  },
+  {
+    "id": "v2_143",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "وصفة النجاح",
+    "description": "اذكر خمس مكونات خيالية لوصفة الفوز، من غير أي كلمات عن الأكل."
+  },
+  {
+    "id": "v2_144",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "قانون فورًا",
+    "description": "اخترع ثلاث قواعد مضحكة لقعدة فيها كروت بتشتكي من الديلر."
+  },
+  {
+    "id": "v2_145",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "الشايب في السيرك",
+    "description": "اخترع عنوان العرض ووصف الافتتاح والنهاية في تلات جمل."
+  },
+  {
+    "id": "v2_146",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "أحجية القهوة",
+    "description": "احكِ لغزًا مضحكًا جوابه «السكر خلص»، من غير ذكر سكر في السؤال."
+  },
+  {
+    "id": "v2_147",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "قصتك بخمس كلمات",
+    "description": "خلي القعدة تختار أول كلمة وكمّل قصة من خمس كلمات عن الخسارة."
+  },
+  {
+    "id": "v2_148",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "إيجار كارت",
+    "description": "قدّم إعلان إيجار لكارت خيالي واذكر ميزة وعيب ووقت للمعاينة."
+  },
+  {
+    "id": "v2_149",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "شخصية على الهوا",
+    "description": "اخلط اسم كارت مع عنوان شارع خيالي وقدّم شخصية جديدة في عشرين ثانية."
+  },
+  {
+    "id": "v2_150",
+    "level": "bold",
+    "category": "comedy",
+    "seconds": 30,
+    "title": "الجائزة الكبرى",
+    "description": "اعمل إعلان نتائج خيالي تكرّم فيه خمسة أشياء عادية في القعدة."
+  }
+]

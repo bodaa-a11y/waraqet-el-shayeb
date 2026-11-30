@@ -261,6 +261,8 @@ class ActiveGameSessionController
     required String challengeMode,
     required int turnTimerSeconds,
     bool localPracticeMode = false,
+    String? challengeLevel,
+    List<Map<String, dynamic>> customChallenges = const [],
   }) async {
     state = state.copyWith(isConnecting: true, clearError: true);
     await _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap);
@@ -289,6 +291,8 @@ class ActiveGameSessionController
         direction: direction,
         visibility: visibility,
         challengeMode: challengeMode,
+        challengeLevel: challengeLevel,
+        customChallenges: customChallenges,
         turnTimerSeconds: turnTimerSeconds,
       );
       final roomId = response['roomId'] as String;
@@ -1955,6 +1959,8 @@ class ActiveGameSessionController
       totalRounds: r.totalRounds,
       direction: r.direction,
       challengeMode: r.challengeMode,
+      challengeV2Level: r.challengeV2Level,
+      challengeV2: r.challengeV2,
       turnTimerSeconds: r.turnTimerSeconds,
       status: status ?? r.status,
       roundNumber: roundNumber ?? r.roundNumber,

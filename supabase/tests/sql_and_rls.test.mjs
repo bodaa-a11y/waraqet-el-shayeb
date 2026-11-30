@@ -851,4 +851,92 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
     assert.equal(gsFinal.rows[0].status, "finished");
     assert.equal(gsFinal.rows[0].phase, "ROUND_COMPLETED");
   });
+  test("Challenge V2 keeps cards hidden, enforces consent actions and preserves five fresh rounds", async () => {
+    const catalog = await db.query(`
+      select level, count(*)::int as num, count(distinct description)::int as unique_prompts
+      from private.challenge_v2_catalog group by level order by level
+    `);
+    assert.deepEqual(catalog.rows, ["awkward", "bold", "fun"].map((level) => ({
+      level, num: 50, unique_prompts: 50,
+    })));
+    const privileges = await db.query(`
+      select has_function_privilege('authenticated','public.rpc_challenge_v2(jsonb)','execute') as player,
+             has_function_privilege('service_role','public.rpc_challenge_v2(jsonb)','execute') as edge,
+             has_table_privilege('authenticated','private.challenge_v2_offers','select') as private_offers
+    `);
+    assert.equal(privileges.rows[0].player, false);
+    assert.equal(privileges.rows[0].edge, true);
+    assert.equal(privileges.rows[0].private_offers, false);
+
+    async function rpc(name, payload) {
+      const result = await db.query(`select public.${name}($1::jsonb) as val`, [JSON.stringify(payload)]);
+      return result.rows[0].val;
+    }
+    const { roomId } = await rpc("rpc_create_room_v2", {
+      uid: userA, nickname: "معلم التحدي", code: "WVRV22", maxPlayers: 2,
+      totalRounds: 5, challengeLevel: "bold", challengeMode: "every_round",
+      customChallenges: [{title: "اختراع القعدة", description: "اعمل إعلان كوميدي للكرسي", seconds: 15}],
+    });
+    await rpc("rpc_join_room", { uid: userB, roomId, code: "WVRV22", nickname: "صاحب القعدة" });
+    const roomInfo = await db.query(`
+      select r.challenge_mode, r.challenge_v2_level, c.title
+      from public.rooms r join private.challenge_v2_custom c on c.room_id=r.id
+      where r.id=$1
+    `, [roomId]);
+    assert.deepEqual(roomInfo.rows[0], {
+      challenge_mode: "disabled", challenge_v2_level: "bold", title: "اختراع القعدة",
+    });
+
+    const act = (uid, op = "read", revision, extra) =>
+      rpc("rpc_challenge_v2", { uid, roomId, op, revision, ...extra });
+
+    assert.deepEqual(await act(userA), { active: false });
+    await assert.rejects(() => act(userC), /مش عضو/);
+
+    for (let round = 1; round <= 5; round++) {
+      await db.query(`
+        update public.rooms set status=$1, last_loser_id=$2, round_number=$3 where id=$4
+      `, [round === 5 ? "finished" : "round_results", userB, round, roomId]);
+      const first = await act(userB);
+      const spectator = await act(userA);
+      assert.equal(first.round, round);
+      assert.equal(first.mine, true);
+      assert.equal(spectator.mine, false);
+      assert.equal(spectator.revision, first.revision);
+      assert.equal(first.challenge, null);
+      assert.equal(first.pickedSlot, null);
+      assert.equal(first.slots, undefined);
+      await assert.rejects(() => act(userA, "choose", first.revision, {slot: 0}), /صاحب الحكم/);
+
+      const swap1 = await act(userB, "redraw", first.revision);
+      const swap2 = await act(userB, "redraw", swap1.revision);
+      assert.notEqual(swap2.revision, first.revision);
+      await assert.rejects(() => act(userB, "choose", first.revision, {slot: 0}), /اتغيّرت/);
+      await assert.rejects(() => act(userB, "redraw", swap2.revision), /مش متاحة/);
+      const chosen = await act(userB, "choose", swap2.revision, {slot: 1});
+      assert.equal(chosen.status, "revealed");
+      assert.equal(chosen.pickedSlot, 1);
+      assert.ok(chosen.challenge.title);
+      assert.deepEqual((await act(userA)).challenge, chosen.challenge);
+      if (round === 1) {
+        const running = await act(userB, "timer", swap2.revision);
+        assert.ok(Date.parse(running.deadline) > Date.now());
+        assert.equal((await act(userA)).deadline, running.deadline);
+        const vote = await act(userB, "submit", swap2.revision);
+        assert.equal(vote.status, "voting");
+        await assert.rejects(() => act(userB, "vote", swap2.revision, {approved: true}), /مش متاحة/);
+        const decided = await act(userA, "vote", swap2.revision, {approved: true});
+        assert.equal(decided.status, "completed");
+        assert.equal(decided.votesFor, 1);
+        assert.equal(decided.myVote, true);
+      } else {
+        assert.equal((await act(userB, "skip", swap2.revision)).status, "skipped");
+      }
+    }
+    const used = await db.query(`
+      select count(*)::int as num, count(distinct challenge_id)::int as unique_ids
+      from private.challenge_v2_used where room_id=$1
+    `, [roomId]);
+    assert.deepEqual(used.rows[0], {num: 45, unique_ids: 45});
+  });
 });

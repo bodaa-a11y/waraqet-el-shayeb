@@ -101,7 +101,8 @@ Deno.serve(async (req: Request) => {
         let code = "";
         for (let attempt = 0; attempt < 8; attempt++) {
           code = generateRoomCode(6);
-          const { data, error } = await adminClient.rpc("rpc_create_room", {
+          const createRpc = body.challengeLevel == null ? "rpc_create_room" : "rpc_create_room_v2";
+          const { data, error } = await adminClient.rpc(createRpc, {
             p: { ...body, uid, code },
           });
           if (!error) {
@@ -687,12 +688,26 @@ Deno.serve(async (req: Request) => {
         if (ctxErr) throw ctxErr;
 
         const room = ctx.room;
-        const [pubSnap, handSnap] = await Promise.all([
+        const [pubSnap, handSnap, challengeSettings] = await Promise.all([
           adminClient.from("game_states").select("public_state").eq("room_id", roomId).maybeSingle(),
           adminClient.from("player_hands").select("cards").eq("room_id", roomId).eq("user_id", uid).maybeSingle(),
+          adminClient.from("rooms").select("challenge_v2_level,challenge_v2_schedule").eq("id", roomId).single(),
         ]);
         if (pubSnap.error) throw pubSnap.error;
         if (handSnap.error) throw handSnap.error;
+        if (challengeSettings.error) throw challengeSettings.error;
+
+        const challengeV2Level = challengeSettings.data?.challenge_v2_level ?? null;
+        const challengeV2Schedule = challengeSettings.data?.challenge_v2_schedule ?? null;
+        let challengeV2 = null;
+        if (challengeV2Level && (room.status === "finished" ||
+            (room.status === "round_results" && challengeV2Schedule === "every_round"))) {
+          const { data, error } = await adminClient.rpc("rpc_challenge_v2", {
+            p: { roomId, uid, op: "read" },
+          });
+          if (error) throw error;
+          challengeV2 = data;
+        }
 
         const players = room.players as Array<{ uid: string; score: number; losses: number; firstFinishes: number }>;
         const scores: Record<string, number> = {};
@@ -746,6 +761,9 @@ Deno.serve(async (req: Request) => {
           losses,
           firstFinishes,
           activeChallenge,
+          challengeV2Level,
+          challengeV2Schedule,
+          challengeV2,
           room,
           publicRound: pubSnap.data?.public_state ?? null,
           ownHand: handSnap.data?.cards ?? [],
@@ -829,6 +847,14 @@ Deno.serve(async (req: Request) => {
       // ----------------------------------------------------------------------
       // 10. assignChallenge
       // ----------------------------------------------------------------------
+      case "challengeV2": {
+        const { data, error } = await adminClient.rpc("rpc_challenge_v2", {
+          p: { ...body, uid },
+        });
+        if (error) throw error;
+        return jsonResponse(data);
+      }
+
       case "assignChallenge": {
         const { data, error } = await adminClient.rpc("rpc_assign_challenge", {
           p: { ...body, uid },

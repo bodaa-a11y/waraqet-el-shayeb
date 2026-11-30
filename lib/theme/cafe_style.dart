@@ -49,9 +49,14 @@ enum CafeArt {
   court,
   jack,
   cardBack,
+  challengeDeal,
   table;
 
-  String get file => this == cardBack ? 'card_back' : name;
+  String get file => switch (this) {
+        cardBack => 'card_back',
+        challengeDeal => 'challenge_deal',
+        _ => name,
+      };
 }
 
 class CafeImage extends StatelessWidget {
