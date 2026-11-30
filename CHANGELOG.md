@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Added five Egyptian computer characters with original shaded SVG portraits, separate moves and reactions.
+- Practice rooms support two to six seats and three difficulty settings. The computer chooses from public face-down slots and uses its own cards to find pairs.
+- Animated each local computer action in sequence with cancellable, non-blocking timers. The table shows thinking, card selection, discards and the final reveal.
+
 ## 1.3.0
 
 - Rebuilt online room challenges with 150 Egyptian prompts, three difficulties, and a private per-match deck. The room host can add up to 12 custom prompts.

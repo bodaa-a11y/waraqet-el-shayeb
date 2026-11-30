@@ -15,6 +15,7 @@ import '../animations/player_reaction_animation.dart';
 import '../animations/theme_transition_animation.dart';
 import '../application/game_controller.dart';
 import '../application/game_visual_theme_provider.dart';
+import '../domain/bot_behavior.dart';
 import '../domain/dart_rules_engine.dart';
 import '../domain/game_visual_theme.dart';
 import '../domain/pair_hint_service.dart';
@@ -24,6 +25,7 @@ import 'widgets/player_seat_layout.dart';
 
 part 'game_table_chrome.dart';
 part 'game_table_board.dart';
+part 'game_table_bot_cue.dart';
 part 'game_table_hand.dart';
 
 /// Full Cinematic Multiplayer Game Table Screen.
@@ -105,8 +107,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     RoomStateModel room,
     PublicRoundModel pub,
     PlayerProfile profile,
-    GameEffectsQuality quality,
-  ) {
+    GameEffectsQuality quality, {
+    required bool botMove,
+  }) {
     final newEvents = _coordinator.deriveNewEvents(
       room: room,
       publicRound: pub,
@@ -125,10 +128,12 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
             });
             break;
           case GameAnimationEventType.cardDrawn:
-            setState(() => _showDrawFlightOverlay = true);
+            if (!botMove) setState(() => _showDrawFlightOverlay = true);
             break;
           case GameAnimationEventType.pairMatched:
-            setState(() => _activePairAnimationCount = ev.pairsRemoved);
+            if (!botMove) {
+              setState(() => _activePairAnimationCount = ev.pairsRemoved);
+            }
             break;
           default:
             break;
@@ -286,7 +291,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
       reducedMotion:
           profile.reducedMotion || MediaQuery.disableAnimationsOf(context),
     );
-    _processNewAnimationEvents(room, pub, profile, quality);
+    _processNewAnimationEvents(room, pub, profile, quality,
+        botMove: !session.isOnlineFirebase &&
+            BotPersonality.forPlayer(pub.lastMoveActorId) != null);
     _reconcileSelection(session.ownHand);
 
     final canDiscardPairs = pub.status == 'playing' &&
@@ -422,6 +429,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                                   _selectedTargetCardIndex,
                                               reducedMotion: quality.isMinimal,
                                               onDraw: _draw,
+                                              botCue: session.botCue,
+                                              awaitingLocalReveal:
+                                                  session.awaitingLocalReveal,
                                             ),
                                           ),
                                         ),

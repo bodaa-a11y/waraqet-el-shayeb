@@ -13,6 +13,7 @@ import '../../game/animations/game_animation_coordinator.dart';
 import '../../game/animations/king_reveal_animation.dart';
 import '../../game/animations/victory_animation.dart';
 import '../../game/application/game_controller.dart';
+import '../../game/domain/bot_behavior.dart';
 import '../../game/domain/dart_rules_engine.dart';
 import '../../game/domain/room_models.dart';
 
@@ -77,6 +78,11 @@ class _ResultsAndChallengeScreenState
       reducedMotion: profile.reducedMotion,
     );
     final loserAvatar = room.avatarOf(loserId);
+    final botLoser =
+        session.isOnlineFirebase ? null : BotPersonality.forPlayer(loserId);
+    final botWinner = session.isOnlineFirebase || finishOrder.isEmpty
+        ? null
+        : BotPersonality.forPlayer(finishOrder.first);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -149,6 +155,22 @@ class _ResultsAndChallengeScreenState
                           },
                         ),
                         const SizedBox(height: 16),
+                      ],
+
+                      if (botWinner != null || botLoser != null) ...[
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (botWinner != null)
+                              _BotResultLine(
+                                  bot: botWinner, line: botWinner.resultLine),
+                            if (botLoser != null)
+                              _BotResultLine(
+                                  bot: botLoser, line: botLoser.lossLine),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
                       ],
 
                       // 4-Stage Cinematic King of Hearts (K♥) Reveal Banner (Section 8)
@@ -990,4 +1012,16 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _BotResultLine extends StatelessWidget {
+  const _BotResultLine({required this.bot, required this.line});
+  final BotPersonality bot;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) => Chip(
+        avatar: CafeAvatar(bot.id),
+        label: Text('${bot.name} · $line'),
+      );
 }

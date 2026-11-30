@@ -6,6 +6,7 @@ import 'config/supabase_config.dart';
 import 'features/chat/presentation/room_chat_sheet.dart';
 import 'features/game/application/game_controller.dart';
 import 'features/game/application/game_visual_theme_provider.dart';
+import 'features/game/domain/bot_behavior.dart';
 import 'features/game/presentation/game_table_screen.dart';
 import 'features/home/presentation/home_screen.dart';
 import 'features/lobby/presentation/lobby_screen.dart';
@@ -84,17 +85,72 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
     });
   }
 
-  Future<void> _startPractice({bool guided = false}) async {
+  Future<void> _openPracticeSetup() async {
+    var difficulty = BotDifficulty.medium;
+    var players = 4;
+    final setup = await showModalBottomSheet<(BotDifficulty, int)>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('تمرّن مع الكمبيوتر',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              const Text('مستوى الكمبيوتر'),
+              Wrap(spacing: 8, children: [
+                for (final level in BotDifficulty.values)
+                  ChoiceChip(
+                      label: Text(level.label),
+                      selected: difficulty == level,
+                      onSelected: (_) => update(() => difficulty = level)),
+              ]),
+              const SizedBox(height: 10),
+              const Text('عدد اللاعبين معاك'),
+              Wrap(spacing: 8, children: [
+                for (final seats in [2, 3, 4, 5, 6])
+                  ChoiceChip(
+                      label: Text('$seats'),
+                      selected: players == seats,
+                      onSelected: (_) => update(() => players = seats)),
+              ]),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, (difficulty, players)),
+                child: const Text('ادخل قعدة التدريب'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (setup != null && mounted) {
+      await _startPractice(difficulty: setup.$1, players: setup.$2);
+    }
+  }
+
+  Future<void> _startPractice({
+    bool guided = false,
+    BotDifficulty difficulty = BotDifficulty.medium,
+    int players = 4,
+  }) async {
     final profile = ref.read(playerProfileProvider);
     final room = await ref.read(activeGameSessionProvider.notifier).createRoom(
           title: 'قعدة ${profile.nickname}',
-          maxPlayers: guided ? 2 : 4,
+          maxPlayers: guided ? 2 : players,
           totalRounds: guided ? 1 : 5,
           direction: 'clockwise',
           visibility: 'private',
           challengeMode: guided ? 'disabled' : 'every_round',
           turnTimerSeconds: guided ? 0 : 45,
           localPracticeMode: true,
+          botDifficulty: difficulty,
         );
     if (room != null && mounted) {
       setState(() {
@@ -250,7 +306,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
           onJoinByCode: () => setState(() => _stage = AppRouteStage.joinByCode),
           onBrowsePublicRooms: () =>
               setState(() => _stage = AppRouteStage.publicRooms),
-          onStartQuickPractice: _startPractice,
+          onStartQuickPractice: _openPracticeSetup,
           onOpenHowToPlay: () =>
               setState(() => _stage = AppRouteStage.howToPlay),
           onOpenChallenges: () =>

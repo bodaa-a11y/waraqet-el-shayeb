@@ -38,6 +38,7 @@ class _OpponentSeat extends StatelessWidget {
   String get _statusLabel {
     if (hasEscaped) return 'خلص ورقه';
     if (isDrawTarget) return 'اسحب منه';
+    if (reaction != null) return CafeReaction.labelFor(reaction!);
     if (isInitialPhase) return isInitialReady ? 'جاهز' : 'بينزّل';
     if (isCurrent) return 'صاحب الدور';
     return '$score نقطة';
@@ -109,6 +110,8 @@ class _ActiveTableContent extends StatelessWidget {
     required this.selectedTargetCardIndex,
     required this.reducedMotion,
     required this.onDraw,
+    required this.botCue,
+    required this.awaitingLocalReveal,
   });
   final RoomStateModel room;
   final PublicRoundModel pub;
@@ -119,6 +122,8 @@ class _ActiveTableContent extends StatelessWidget {
   final int? selectedTargetCardIndex;
   final bool reducedMotion;
   final ValueChanged<int> onDraw;
+  final BotCue? botCue;
+  final bool awaitingLocalReveal;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +137,10 @@ class _ActiveTableContent extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (isInitial)
+        if (awaitingLocalReveal)
+          const _PhaseStatusCard(
+              headline: 'مين معاه الشايب؟', subline: 'الورق خلص، لحظة ونكشفه')
+        else if (isInitial)
           _PhaseStatusCard(
             headline: 'نزّل الأزواج الأولى',
             subline:
@@ -157,7 +165,9 @@ class _ActiveTableContent extends StatelessWidget {
             highlight: canPickTarget,
           ),
         const SizedBox(height: 8),
-        if (canPickTarget)
+        if (botCue case final cue?)
+          _BotMoveStatus(cue: cue, reducedMotion: reducedMotion)
+        else if (canPickTarget && !awaitingLocalReveal)
           SizedBox(
             height: 92,
             child: AnimatedTargetFan(

@@ -5,6 +5,7 @@ import '../../../localization/ar_eg_strings.dart';
 import '../../../shayeb_game_bridge.dart';
 import '../../../theme/shayeb_theme.dart';
 import '../../game/application/game_controller.dart';
+import '../../game/domain/bot_behavior.dart';
 import '../../challenges/domain/challenge_v2.dart';
 
 class CreateRoomScreen extends ConsumerStatefulWidget {
@@ -32,6 +33,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   final List<Map<String, dynamic>> _customChallenges = [];
   int _turnTimerSeconds = 45;
   bool _localPracticeMode = false;
+  BotDifficulty _botDifficulty = BotDifficulty.medium;
 
   @override
   void dispose() {
@@ -67,6 +69,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
           customChallenges: _customChallenges,
           turnTimerSeconds: _turnTimerSeconds,
           localPracticeMode: _localPracticeMode,
+          botDifficulty: _botDifficulty,
         );
     if (roomId != null && mounted) {
       widget.onRoomCreated(roomId);
@@ -341,6 +344,18 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                             setState(() => _localPracticeMode = v),
                       ),
 
+                      if (_localPracticeMode) ...[
+                        const Text('مستوى الكمبيوتر'),
+                        Wrap(spacing: 8, children: [
+                          for (final level in BotDifficulty.values)
+                            ChoiceChip(
+                              label: Text(level.label),
+                              selected: _botDifficulty == level,
+                              onSelected: (_) =>
+                                  setState(() => _botDifficulty = level),
+                            ),
+                        ]),
+                      ],
                       if (session.errorMessage != null) ...[
                         const SizedBox(height: 10),
                         Container(
