@@ -14,6 +14,7 @@ class PlayingCardWidget extends StatelessWidget {
     this.height = 112,
     this.isSelected = false,
     this.isInteractive = false,
+    this.showMatchCheckmark = false,
     this.onTap,
   });
 
@@ -23,6 +24,7 @@ class PlayingCardWidget extends StatelessWidget {
   final double height;
   final bool isSelected;
   final bool isInteractive;
+  final bool showMatchCheckmark;
   final VoidCallback? onTap;
 
   @override
@@ -44,42 +46,73 @@ class PlayingCardWidget extends StatelessWidget {
           height: height,
           transform: Matrix4.translationValues(0, isSelected ? -12 : 0, 0),
           decoration: BoxDecoration(
-            color: effectiveFaceDown ? ShayebColors.richRed : ShayebColors.cardWhite,
-            borderRadius: BorderRadius.circular(12),
+            color: effectiveFaceDown
+                ? const Color(0xFFF6ECD6)
+                : const Color(0xFFFAF4E6),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected
-                  ? ShayebColors.softGold
-                  : (card?.isElShayeb == true && !effectiveFaceDown
-                      ? ShayebColors.goldenAccent
-                      : const Color(0xFFD2C09E)),
-              width: isSelected || (card?.isElShayeb == true && !effectiveFaceDown) ? 2.5 : 1.4,
+              color: showMatchCheckmark
+                  ? const Color(0xFF34D399)
+                  : (isSelected
+                      ? ShayebColors.softGold
+                      : (card?.isElShayeb == true && !effectiveFaceDown
+                          ? ShayebColors.goldenAccent
+                          : (effectiveFaceDown
+                              ? const Color(0xFFD8C29B)
+                              : const Color(0xFFDCC8A6)))),
+              width: showMatchCheckmark ||
+                      isSelected ||
+                      (card?.isElShayeb == true && !effectiveFaceDown)
+                  ? 2.4
+                  : 1.25,
             ),
             boxShadow: [
+              if (showMatchCheckmark)
+                BoxShadow(
+                  color: const Color(0xFF34D399).withValues(alpha: 0.45),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
               BoxShadow(
-                color: Colors.black.withValues(alpha: isSelected ? 0.5 : 0.32),
-                blurRadius: isSelected ? 14 : 7,
+                color: Colors.black.withValues(alpha: isSelected ? 0.5 : 0.34),
+                blurRadius: isSelected ? 14 : 6,
                 offset: Offset(0, isSelected ? 6 : 3),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 270),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) =>
-                  FadeTransition(opacity: animation, child: child),
-              child: effectiveFaceDown
-                  ? CustomPaint(
-                      key: const ValueKey('back'),
-                      painter: _EgyptianCardBackPainter(highlight: isInteractive),
-                    )
-                  : KeyedSubtree(
-                      key: ValueKey('face_${card!.id}'),
-                      child: _buildCardFace(card!),
-                    ),
-            ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8.5),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 270),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: effectiveFaceDown
+                      ? CustomPaint(
+                          key: const ValueKey('back'),
+                          painter: _EgyptianCardBackPainter(highlight: isInteractive),
+                        )
+                      : KeyedSubtree(
+                          key: ValueKey('face_${card!.id}'),
+                          child: _buildCardFace(card!),
+                        ),
+                ),
+              ),
+              if (showMatchCheckmark && !effectiveFaceDown && card != null)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: CustomPaint(
+                    key: ValueKey('card_match_check_${card!.id}'),
+                    size: const Size(22, 22),
+                    painter: const _VectorMatchCheckmarkPainter(),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -88,7 +121,7 @@ class PlayingCardWidget extends StatelessWidget {
 
   Widget _buildCardFace(PlayingCardModel c) {
     final suitColor =
-        c.suit.isRed ? ShayebColors.richRed : ShayebColors.darkCharcoal;
+        c.suit.isRed ? const Color(0xFFB82522) : const Color(0xFF1D372E);
     if (c.isElShayeb) {
       return Container(
         decoration: const BoxDecoration(
@@ -163,32 +196,35 @@ class PlayingCardWidget extends StatelessWidget {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(6),
-      child: Stack(
-        children: [
-          Align(
-            alignment: Alignment.topRight,
-            child: _cornerBadge(c.rank, c.suit.symbol, suitColor),
-          ),
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Transform.rotate(
-              angle: math.pi,
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: Stack(
+          children: [
+            Align(
+              alignment: Alignment.topLeft,
               child: _cornerBadge(c.rank, c.suit.symbol, suitColor),
             ),
-          ),
-          Center(
-            child: Text(
-              c.suit.symbol,
-              style: TextStyle(
-                fontSize: width * 0.42,
-                color: suitColor,
-                height: 1.0,
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Transform.rotate(
+                angle: math.pi,
+                child: _cornerBadge(c.rank, c.suit.symbol, suitColor),
               ),
             ),
-          ),
-        ],
+            Center(
+              child: Text(
+                c.suit.symbol,
+                style: TextStyle(
+                  fontSize: width * 0.44,
+                  color: suitColor,
+                  height: 1.0,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -372,44 +408,145 @@ class _EgyptianCardBackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bgPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: highlight
-            ? const [Color(0xFFC94444), Color(0xFF8E2222)]
-            : const [Color(0xFFA32E2E), Color(0xFF6B1A1A)],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, bgPaint);
+    // Ivory card paper margin matching Figma card backs
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF6ECD6));
 
-    final goldPaint = Paint()
-      ..color = ShayebColors.goldenAccent.withValues(alpha: highlight ? 0.9 : 0.65)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-
-    final innerRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(5, 5, size.width - 10, size.height - 10),
-      const Radius.circular(7),
+    final margin = size.width < 32 ? 2.0 : 3.8;
+    final panelRect = Rect.fromLTWH(
+      margin,
+      margin,
+      math.max(4.0, size.width - margin * 2),
+      math.max(4.0, size.height - margin * 2),
     );
-    canvas.drawRRect(innerRect, goldPaint);
+    final panelRRect = RRect.fromRectAndRadius(
+      panelRect,
+      Radius.circular(size.width < 32 ? 3 : 5),
+    );
 
-    // Draw Egyptian diamond motif in center
-    final center = Offset(size.width / 2, size.height / 2);
-    final path = Path()
-      ..moveTo(center.dx, center.dy - 18)
-      ..lineTo(center.dx + 13, center.dy)
-      ..lineTo(center.dx, center.dy + 18)
-      ..lineTo(center.dx - 13, center.dy)
-      ..close();
-    canvas.drawPath(path, goldPaint);
+    canvas.save();
+    canvas.clipRRect(panelRRect);
 
-    final dotPaint = Paint()
-      ..color = ShayebColors.goldenAccent.withValues(alpha: 0.8)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, 3.5, dotPaint);
+    // Rich forest-green base
+    canvas.drawRect(
+      panelRect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: highlight
+              ? const [Color(0xFF1E5D4D), Color(0xFF133E33)]
+              : const [Color(0xFF174B3E), Color(0xFF10342A)],
+        ).createShader(panelRect),
+    );
+
+    // Khayamiya diamond mosaic tiles in crimson & forest green
+    final cell = (size.width / 3.4).clamp(6.0, 22.0);
+    final cols = (panelRect.width / cell).ceil() + 1;
+    final rows = (panelRect.height / cell).ceil() + 1;
+    final crimsonFill = Paint()..color = const Color(0xFF8E1E1B);
+    final creamLattice = Paint()
+      ..color = const Color(0xFFEBD9B3).withValues(alpha: 0.48)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width < 32 ? 0.65 : 1.05;
+
+    for (int r = -1; r < rows; r++) {
+      for (int c = -1; c < cols; c++) {
+        final cx = panelRect.left + (c + 0.5) * cell;
+        final cy = panelRect.top + (r + 0.5) * cell;
+        final diamond = Path()
+          ..moveTo(cx, cy - cell * 0.48)
+          ..lineTo(cx + cell * 0.48, cy)
+          ..lineTo(cx, cy + cell * 0.48)
+          ..lineTo(cx - cell * 0.48, cy)
+          ..close();
+        if ((r + c).isEven) {
+          canvas.drawPath(diamond, crimsonFill);
+        }
+        canvas.drawPath(diamond, creamLattice);
+      }
+    }
+
+    // Interlocking golden medallions centered on the card back
+    final center = panelRect.center;
+    final ringR = math.min(panelRect.width, panelRect.height) * 0.25;
+    final goldRing = Paint()
+      ..color = highlight
+          ? const Color(0xFFFFD873)
+          : const Color(0xFFE2B455).withValues(alpha: 0.92)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width < 32 ? 1.1 : 1.8;
+
+    canvas.drawCircle(center + Offset(-ringR * 0.34, -ringR * 0.22), ringR, goldRing);
+    canvas.drawCircle(center + Offset(ringR * 0.34, ringR * 0.22), ringR, goldRing);
+    canvas.drawCircle(
+      center,
+      ringR * 0.48,
+      Paint()..color = const Color(0xFF184A3D).withValues(alpha: 0.85),
+    );
+    canvas.drawCircle(center, ringR * 0.48, goldRing);
+
+    canvas.restore();
+
+    // Crisp espresso & gold outline framing the Khayamiya panel
+    canvas.drawRRect(
+      panelRRect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width < 32 ? 0.8 : 1.25
+        ..color = highlight
+            ? const Color(0xFFFFD873)
+            : const Color(0xFF241108),
+    );
   }
 
   @override
   bool shouldRepaint(covariant _EgyptianCardBackPainter oldDelegate) =>
       oldDelegate.highlight != highlight;
+}
+
+/// Crisp geometric vector checkmark badge (no emojis) shown on matched pairs.
+class _VectorMatchCheckmarkPainter extends CustomPainter {
+  const _VectorMatchCheckmarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+
+    canvas.drawCircle(
+      center + const Offset(0, 1.2),
+      radius,
+      Paint()..color = Colors.black.withValues(alpha: 0.35),
+    );
+    canvas.drawCircle(
+      center,
+      radius - 0.5,
+      Paint()..color = const Color(0xFF15803D),
+    );
+    canvas.drawCircle(
+      center,
+      radius - 0.5,
+      Paint()
+        ..color = const Color(0xFFF3D587)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+
+    final tick = Path()
+      ..moveTo(size.width * 0.28, size.height * 0.52)
+      ..lineTo(size.width * 0.44, size.height * 0.68)
+      ..lineTo(size.width * 0.74, size.height * 0.34);
+    canvas.drawPath(
+      tick,
+      Paint()
+        ..color = const Color(0xFFFFFDF7)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

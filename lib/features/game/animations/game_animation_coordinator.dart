@@ -138,8 +138,9 @@ class GameAnimationCoordinator {
       _processedEventIds.add(dealEventId);
     }
 
-    // 1. Shuffle & Deal at start of round (turnNumber == 0, status == 'playing')
+    // 1. Shuffle & Deal at start of round (turnNumber == 0, version == 0, status == 'playing')
     if (publicRound.turnNumber == 0 &&
+        publicRound.version == 0 &&
         publicRound.status == 'playing' &&
         _markIfNew(dealEventId)) {
       events.add(
@@ -158,22 +159,27 @@ class GameAnimationCoordinator {
     if (!isFirstSnapshotForRound &&
         _lastSyncedVersion != null &&
         publicRound.version > _lastSyncedVersion!) {
-      final drawEventId =
-          '${room.roomId}:${publicRound.id}:draw_v${publicRound.version}';
-      if (_markIfNew(drawEventId)) {
-        events.add(
-          GameAnimationEvent(
-            eventId: drawEventId,
-            roomId: room.roomId,
-            roundId: publicRound.id,
-            turnNumber: publicRound.turnNumber,
-            type: GameAnimationEventType.cardDrawn,
-            timestampMs: ts,
-            actorUid: publicRound.lastMoveActorId,
-            targetUid: publicRound.lastMoveTargetId,
-            pairsRemoved: publicRound.lastMovePairsRemoved,
-          ),
-        );
+      final isDrawMove = publicRound.lastMoveAction == 'draw' ||
+          (publicRound.lastMoveAction == null &&
+              publicRound.lastMoveTargetId != null);
+      if (isDrawMove) {
+        final drawEventId =
+            '${room.roomId}:${publicRound.id}:draw_v${publicRound.version}';
+        if (_markIfNew(drawEventId)) {
+          events.add(
+            GameAnimationEvent(
+              eventId: drawEventId,
+              roomId: room.roomId,
+              roundId: publicRound.id,
+              turnNumber: publicRound.turnNumber,
+              type: GameAnimationEventType.cardDrawn,
+              timestampMs: ts,
+              actorUid: publicRound.lastMoveActorId,
+              targetUid: publicRound.lastMoveTargetId,
+              pairsRemoved: publicRound.lastMovePairsRemoved,
+            ),
+          );
+        }
       }
 
       if (publicRound.lastMovePairsRemoved > 0) {

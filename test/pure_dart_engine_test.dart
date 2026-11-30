@@ -24,13 +24,27 @@ void main() {
   _expect(kings.length == 1 && kings.first.suit == CardSuit.hearts, 'Only King of Hearts remains');
   print('ok 1 - Dart deck has 49 unique cards and only King of Hearts');
 
-  // 2. Pair resolution (4-of-a-kind -> 2 pairs, El Shayeb preserved)
+  // 2. Manual pair resolution (4-of-a-kind requires 2 separate manual removes; El Shayeb preserved)
   final sevens = deck.where((c) => c.rank == '7').toList();
+  final nineSpades = deck.firstWhere((c) => c.id == '9:spades');
+  final hand4 = [...sevens, nineSpades, kings.first];
+  _expect(ShayebDartRulesEngine.hasResolvablePair(hand4), 'Hand with 4 sevens has resolvable pair');
+  _expect(!ShayebDartRulesEngine.isValidManualPair(kings.first, sevens.first), 'King is never valid in a pair');
+  _expect(!ShayebDartRulesEngine.isValidManualPair(sevens.first, nineSpades), 'Mismatched ranks rejected');
+  _expect(!ShayebDartRulesEngine.isValidManualPair(sevens.first, sevens.first), 'Duplicate card rejected');
+
+  final step1 = ShayebDartRulesEngine.removeSpecificPair(hand4, sevens[0].id, sevens[1].id);
+  _expect(step1.hand.length == 4, 'First manual discard removes only 2 of 4 sevens');
+  _expect(ShayebDartRulesEngine.hasResolvablePair(step1.hand), 'Remaining two 7s still require second discard');
+
+  final step2 = ShayebDartRulesEngine.removeSpecificPair(step1.hand, sevens[2].id, sevens[3].id);
+  _expect(step2.hand.length == 2, 'Second manual discard leaves 9S + KH');
+  _expect(!ShayebDartRulesEngine.hasResolvablePair(step2.hand), 'No pairs remain after 2 discards');
+  _expect(step2.hand.any((c) => c.isElShayeb), 'El Shayeb remains untouched');
+
   final resolved = ShayebDartRulesEngine.resolvePairs([...sevens, kings.first]);
-  _expect(resolved.pairCount == 2, '4-of-a-kind produces 2 pairs');
-  _expect(resolved.discarded.length == 4, '4 cards discarded');
-  _expect(resolved.hand.length == 1 && resolved.hand.first.isElShayeb, 'El Shayeb remains in hand');
-  print('ok 2 - Dart pair resolution removes pairs and preserves El Shayeb');
+  _expect(resolved.pairCount == 2, 'resolvePairs compatibility helper works too');
+  print('ok 2 - Dart manual pair validation & 4-of-a-kind two-step removal verified');
 
   // 3. Round scoring and deterministic tie-breaking
   final pts = ShayebDartRulesEngine.roundPoints(['p1', 'p2', 'p3', 'p4']);
@@ -144,7 +158,7 @@ void main() {
   _expect(parsedPub.lastMovePairsRemoved == 1, 'LastMove parsed');
   print('ok 6 - Dart-to-Cloud-Functions JSON data contracts verified');
 
-  // 7. 100 full simulated rounds in Dart across 2-6 players (Offline Bot Mode engine verification)
+  // 7. 100 full simulated rounds in Dart across 2-6 players using manual-pair phasing
   for (var iter = 0; iter < 100; iter++) {
     final playerCount = (iter % 5) + 2;
     final playerOrder = List.generate(playerCount, (i) => 'p$i');
@@ -156,14 +170,20 @@ void main() {
     for (var i = 0; i < shuffled.length; i++) {
       hands[playerOrder[i % playerCount]]!.add(shuffled[i]);
     }
+    _expect(hands.values.fold<int>(0, (s, h) => s + h.length) == 49, 'All 49 cards dealt intact');
+
     var discardedCount = 0;
     final finishOrder = <String>[];
     for (final p in playerOrder) {
-      final r = ShayebDartRulesEngine.resolvePairs(hands[p]!);
-      hands[p] = r.hand;
-      discardedCount += r.discarded.length;
-      if (r.hand.isEmpty) finishOrder.add(p);
+      while (ShayebDartRulesEngine.hasResolvablePair(hands[p]!)) {
+        final pair = ShayebDartRulesEngine.findFirstPair(hands[p]!)!;
+        final r = ShayebDartRulesEngine.removeSpecificPair(hands[p]!, pair.$1, pair.$2);
+        hands[p] = r.hand;
+        discardedCount += r.discarded.length;
+      }
+      if (hands[p]!.isEmpty) finishOrder.add(p);
     }
+
     var active = playerOrder.where((p) => hands[p]!.isNotEmpty).toList();
     var currentTurn = active.length == 1 ? null : active.first;
     while (active.length > 1 && currentTurn != null) {
@@ -176,9 +196,16 @@ void main() {
       final targetHand = hands[target]!;
       final pickIndex = Random().nextInt(targetHand.length);
       final drawn = targetHand.removeAt(pickIndex);
-      final r = ShayebDartRulesEngine.resolvePairs([...hands[currentTurn]!, drawn]);
-      hands[currentTurn] = r.hand;
-      discardedCount += r.discarded.length;
+      hands[currentTurn] = [...hands[currentTurn]!, drawn];
+
+      // Post-draw RESOLVING_PAIRS phase: manual removal of newly created pair
+      while (ShayebDartRulesEngine.hasResolvablePair(hands[currentTurn]!)) {
+        final pair = ShayebDartRulesEngine.findFirstPair(hands[currentTurn]!)!;
+        final r = ShayebDartRulesEngine.removeSpecificPair(hands[currentTurn]!, pair.$1, pair.$2);
+        hands[currentTurn] = r.hand;
+        discardedCount += r.discarded.length;
+      }
+
       for (final pid in [target, currentTurn]) {
         if (hands[pid]!.isEmpty && !finishOrder.contains(pid)) {
           finishOrder.add(pid);
@@ -201,9 +228,9 @@ void main() {
     _expect(discardedCount == 48, 'All 48 non-King cards discarded as pairs');
     _expect(finishOrder.length == playerCount, 'All players ranked in finishOrder');
   }
-  print('ok 7 - 100 complete Dart offline-bot multiplayer rounds simulated across 2-6 players');
+  print('ok 7 - 100 complete Dart manual-pair rounds simulated across 2-6 players');
 
-  // 8. Verify all 16 synthesized WAV sound assets exist and have valid RIFF/WAVE headers
+  // 8. Verify all 16 synthesized WAV sound assets exist, have valid headers, and use soft acoustic peaks (<= 0.25)
   const expectedWavFiles = [
     'card_deal.wav',
     'card_draw.wav',
@@ -231,8 +258,31 @@ void main() {
     final riff = String.fromCharCodes(bytes.sublist(0, 4));
     final wave = String.fromCharCodes(bytes.sublist(8, 12));
     _expect(riff == 'RIFF' && wave == 'WAVE', 'Invalid RIFF/WAVE header in $wavName');
+
+    // Inspect 16-bit PCM peak amplitude to guarantee soft audio (peak <= 0.25)
+    var pos = 12;
+    var peakNorm = 0.0;
+    while (pos + 8 <= bytes.length) {
+      final chunkId = String.fromCharCodes(bytes.sublist(pos, pos + 4));
+      final chunkSize = bytes[pos + 4] |
+          (bytes[pos + 5] << 8) |
+          (bytes[pos + 6] << 16) |
+          (bytes[pos + 7] << 24);
+      final dataStart = pos + 8;
+      if (chunkId == 'data' && dataStart + chunkSize <= bytes.length) {
+        for (var i = dataStart; i + 1 < dataStart + chunkSize; i += 2) {
+          var sample = bytes[i] | (bytes[i + 1] << 8);
+          if (sample >= 0x8000) sample -= 0x10000;
+          final amp = sample.abs() / 32768.0;
+          if (amp > peakNorm) peakNorm = amp;
+        }
+        break;
+      }
+      pos = dataStart + chunkSize + (chunkSize.isOdd ? 1 : 0);
+    }
+    _expect(peakNorm > 0.0 && peakNorm <= 0.25, 'Sound peak out of soft bounds in $wavName: $peakNorm');
   }
-  print('ok 8 - All 16 synthesized WAV sound assets verified (valid RIFF/WAVE PCM headers)');
+  print('ok 8 - All 16 soft acoustic WAV sound assets verified (RIFF/WAVE & peak <= 0.25)');
 
   // 9. Verify Dual Theme ('قهوة البلد' / 'ليالي النيل') background & avatar JPEG assets
   const expectedJpgAssets = [

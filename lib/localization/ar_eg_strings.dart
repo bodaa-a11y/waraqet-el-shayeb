@@ -80,6 +80,12 @@ class ArEgStrings {
   static const String yourTurn = 'دورك يا معلم! اسحب ورقة';
   static const String waitingTurn = 'استنى دورك...';
   static const String drawCardBtn = 'اسحب ورقة';
+  static const String discardPairBtn = 'نزّل الزوج';
+  static const String confirmInitialPairsBtn = 'خلصت تنزيل';
+  static const String initialPairsBanner =
+      'بص في ورقك ونزّل أي جوز متشابه بإيدك، ولما تخلّص اضغط «خلصت تنزيل»';
+  static const String postDrawPairBanner =
+      'اتكوّن معاك جوز جديد! اختار الورقتين واضغط «نزّل الزوج»';
   static const String pairRemoved = 'عاش! نزلت جوز 🎯';
   static const String playerEscaped = 'فلت منها! 🏃‍♂️✨';
   static const String lostRound = 'الشايب لبس فيك! 👴👑';

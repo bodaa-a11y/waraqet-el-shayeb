@@ -44,6 +44,63 @@ class ShayebDartRulesEngine {
     }
   }
 
+  /// Returns true iff `hand` contains at least two non-King cards sharing a rank.
+  static bool hasResolvablePair(List<PlayingCardModel> hand) {
+    final counts = <String, int>{};
+    for (final card in hand) {
+      if (card.isElShayeb) continue;
+      final next = (counts[card.rank] ?? 0) + 1;
+      if (next >= 2) return true;
+      counts[card.rank] = next;
+    }
+    return false;
+  }
+
+  /// Returns the IDs `(idA, idB)` of the first resolvable non-King pair in `hand`,
+  /// or null if no pairs exist.
+  static (String, String)? findFirstPair(List<PlayingCardModel> hand) {
+    final seen = <String, PlayingCardModel>{};
+    for (final card in hand) {
+      if (card.isElShayeb) continue;
+      final prev = seen[card.rank];
+      if (prev != null) {
+        return (prev.id, card.id);
+      }
+      seen[card.rank] = card;
+    }
+    return null;
+  }
+
+  /// Validates that two cards can legally be discarded together as a pair.
+  static bool isValidManualPair(PlayingCardModel a, PlayingCardModel b) {
+    return a.id != b.id && !a.isElShayeb && !b.isElShayeb && a.rank == b.rank;
+  }
+
+  /// Manually removes ONE specific pair (`idA`, `idB`) from `hand`, leaving any
+  /// additional same-rank cards (e.g. 4-of-a-kind) for a separate manual discard.
+  static ({List<PlayingCardModel> hand, List<PlayingCardModel> discarded})
+      removeSpecificPair(List<PlayingCardModel> hand, String idA, String idB) {
+    if (idA == idB) {
+      throw ArgumentError('لا يمكن اختيار نفس الورقة مرتين');
+    }
+    PlayingCardModel? cardA;
+    PlayingCardModel? cardB;
+    for (final c in hand) {
+      if (c.id == idA) cardA = c;
+      if (c.id == idB) cardB = c;
+    }
+    if (cardA == null || cardB == null) {
+      throw ArgumentError('الورق المختار مش موجود في إيدك');
+    }
+    if (!isValidManualPair(cardA, cardB)) {
+      throw ArgumentError('الورقتين مش جوز متطابق أو يحتويان على الشايب');
+    }
+    return (
+      hand: hand.where((c) => c.id != idA && c.id != idB).toList(),
+      discarded: [cardA, cardB],
+    );
+  }
+
   /// Resolves all rank-matching pairs in a hand, never pairing the King ("الشايب").
   static ({List<PlayingCardModel> hand, List<PlayingCardModel> discarded, int pairCount})
       resolvePairs(List<PlayingCardModel> hand) {

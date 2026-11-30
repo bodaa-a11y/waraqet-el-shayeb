@@ -5,25 +5,69 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   makeRound,
+  discardPair,
+  confirmInitialPairs,
   drawCard,
+  findFirstPairCardIds,
+  hasResolvablePair,
+  assertRoundInvariants,
   publicView,
   roundPoints,
   generateRoomCode,
 } from "../functions/_shared/engine/index.ts";
 
+function resolvePairsFor(round, actorId) {
+  let current = round;
+  let pairGuard = 0;
+  while (hasResolvablePair(current.hands[actorId] ?? []) && pairGuard++ < 30) {
+    const pair = findFirstPairCardIds(current.hands[actorId]);
+    assert.ok(pair, `expected pair for ${actorId}`);
+    current = discardPair(current, {
+      actorId,
+      cardIds: pair,
+      expectedVersion: current.version,
+    });
+    assertRoundInvariants(current);
+  }
+  return current;
+}
+
 for (const n of [2, 3, 4, 5, 6]) {
-  test(`edge engine: full ${n}-player round finishes with exactly one loser`, () => {
+  test(`edge engine: full ${n}-player manual-pair round finishes with exactly one loser`, () => {
     const players = Array.from({ length: n }, (_, i) => `p${i + 1}`);
     let round = makeRound(players, { roundNumber: 1, direction: "clockwise", turnTimerSeconds: 45 });
-    let guard = 0;
-    while (round.status === "playing" && guard++ < 20000) {
-      const target = publicView(round).drawTargetId;
-      const targetCount = round.hands[target].length;
-      round = drawCard(round, {
-        actorId: round.currentPlayerId,
-        cardIndex: Math.floor(Math.random() * targetCount),
+    assert.equal(round.phase, "RESOLVING_INITIAL_PAIRS");
+    assert.equal(round.discarded.length, 0);
+    assert.equal(publicView(round).discardCount, 0);
+    const totalDealt = Object.values(round.hands).reduce((sum, hand) => sum + hand.length, 0);
+    assert.equal(totalDealt, 49, "all 49 cards must be dealt before any pair removal");
+    assertRoundInvariants(round);
+
+    for (const pid of players) {
+      round = resolvePairsFor(round, pid);
+      round = confirmInitialPairs(round, {
+        actorId: pid,
         expectedVersion: round.version,
       });
+      assertRoundInvariants(round);
+    }
+
+    let guard = 0;
+    while (round.status === "playing" && guard++ < 20000) {
+      if (round.phase === "RESOLVING_PAIRS" && round.pendingPairPlayerId) {
+        round = resolvePairsFor(round, round.pendingPairPlayerId);
+      } else if (round.phase === "WAITING_FOR_DRAW") {
+        const target = publicView(round).drawTargetId;
+        const targetCount = round.hands[target].length;
+        round = drawCard(round, {
+          actorId: round.currentPlayerId,
+          cardIndex: Math.floor(Math.random() * targetCount),
+          expectedVersion: round.version,
+        });
+        assertRoundInvariants(round);
+      } else {
+        assert.fail(`Unexpected phase during play: ${round.phase}`);
+      }
     }
     assert.equal(round.status, "finished");
     assert.ok(round.loserId, "loser assigned");

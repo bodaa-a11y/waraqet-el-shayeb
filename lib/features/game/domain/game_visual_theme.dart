@@ -31,9 +31,9 @@ class GameVisualTheme {
     title: 'قهوة البلد',
     subtitle: 'دفا الخشب ولمّة الصحاب',
     backgroundImage: 'assets/images/themes/ahwa_classic_bg.jpg',
-    tableColor: Color(0xFF764220),
-    woodColor: Color(0xFF573018),
-    goldColor: Color(0xFFD7AD61),
+    tableColor: Color(0xFF7B421D),
+    woodColor: Color(0xFF231108),
+    goldColor: Color(0xFFE0B45A),
     isFelt: false,
   );
 

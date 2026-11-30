@@ -3,6 +3,8 @@ import { getAdminClient, getCallerUid } from "../_shared/client.ts";
 import {
   makeRound,
   drawCard as executeDraw,
+  discardPair as executeDiscardPair,
+  confirmInitialPairs as executeConfirmInitialPairs,
   autoDrawOnTimeout,
   publicView,
   roundPoints,
@@ -11,6 +13,16 @@ import {
   GameRuleError,
   type RoundState,
 } from "../_shared/engine/index.ts";
+
+function buildRoundCompletion(round: RoundState) {
+  if (round.status !== "finished") return null;
+  return {
+    loserId: round.loserId,
+    winnerId: round.finishOrder[0] || null,
+    finishOrder: round.finishOrder,
+    points: roundPoints(round.finishOrder),
+  };
+}
 
 function extractAction(req: Request, body: Record<string, unknown>): string {
   const url = new URL(req.url);
@@ -298,10 +310,10 @@ Deno.serve(async (req: Request) => {
         const targetName = players.find((p) => p.uid === targetId)?.nickname ?? "لاعب";
 
         const messages: Array<{ text: string; eventType: string }> = [];
-        if ((nextRound.lastMove?.pairsRemoved ?? 0) > 0) {
+        if (nextRound.phase === "RESOLVING_PAIRS") {
           messages.push({
-            text: `عاش! ${actorName} سحب من ${targetName} ونزل جوز 🎯`,
-            eventType: "pair_matched",
+            text: `${actorName} سحب من ${targetName} وعمل جوز! مستنيين ينزّله 🎯`,
+            eventType: "pair_pending",
           });
         }
         for (const esc of nextRound.lastMove?.finishedPlayerIds ?? []) {
@@ -312,16 +324,7 @@ Deno.serve(async (req: Request) => {
           });
         }
 
-        let completion = null;
-        if (nextRound.status === "finished") {
-          const points = roundPoints(nextRound.finishOrder);
-          completion = {
-            loserId: nextRound.loserId,
-            winnerId: nextRound.finishOrder[0] || null,
-            finishOrder: nextRound.finishOrder,
-            points,
-          };
-        }
+        const completion = buildRoundCompletion(nextRound);
 
         const { data: commitRes, error: commitErr } = await adminClient.rpc("rpc_commit_round", {
           p: {
@@ -347,7 +350,242 @@ Deno.serve(async (req: Request) => {
               applied: true,
               alreadyApplied: false,
               version: nextRound.version,
+              phase: nextRound.phase,
+              needsPairDiscard: nextRound.phase === "RESOLVING_PAIRS",
               pairsRemoved: nextRound.lastMove?.pairsRemoved ?? 0,
+              roundFinished: nextRound.status === "finished",
+            },
+          },
+        });
+        if (commitErr) throw commitErr;
+        return jsonResponse(commitRes);
+      }
+
+      // ----------------------------------------------------------------------
+      // 7b. discardPair (manual pair selection in Stage 3 & Stage 4)
+      // ----------------------------------------------------------------------
+      case "discardPair": {
+        const roomId = String(body.roomId || "");
+        const actionId = String(body.actionId || "").trim();
+        const expectedVersion = Number(body.expectedVersion ?? body.expectedStateVersion);
+        const rawIds = Array.isArray(body.cardIds) ? body.cardIds : [];
+
+        if (!roomId || !actionId || rawIds.length !== 2) {
+          return errorResponse("بيانات تنزيل الزوج غير مكتملة", "invalid_argument", 400);
+        }
+        if (!Number.isSafeInteger(expectedVersion)) {
+          return errorResponse("إصدار الدور غير صالح", "invalid_argument", 400);
+        }
+
+        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_context", {
+          p: { roomId, uid },
+        });
+        if (ctxErr) throw ctxErr;
+
+        const { data: priorAction } = await adminClient
+          .from("game_actions")
+          .select("user_id, result")
+          .eq("room_id", roomId)
+          .eq("action_id", actionId)
+          .maybeSingle();
+        if (priorAction) {
+          if (priorAction.user_id !== uid) {
+            return errorResponse("الحركة دي تخص لاعب تاني", "forbidden", 403);
+          }
+          return jsonResponse({ ...(priorAction.result as Record<string, unknown>), applied: false, alreadyApplied: true });
+        }
+
+        const room = ctx.room;
+        if (room.status !== "playing") {
+          return errorResponse("الجولة مش شغالة دلوقتي", "conflict", 409);
+        }
+        const prevRound = ctx.secret as RoundState | undefined;
+        if (!prevRound) {
+          return errorResponse("بيانات الجولة مش موجودة", "not_found", 404);
+        }
+
+        let nextRound: RoundState;
+        try {
+          nextRound = executeDiscardPair(prevRound, {
+            actorId: uid,
+            cardIds: [String(rawIds[0] || ""), String(rawIds[1] || "")],
+            expectedVersion,
+          });
+        } catch (engineErr) {
+          if (engineErr instanceof GameRuleError) {
+            return errorResponse(engineErr.message, engineErr.code, 409);
+          }
+          throw engineErr;
+        }
+
+        const pub = publicView(nextRound);
+        const players = room.players as Array<{ uid: string; nickname: string }>;
+        const actorName = players.find((p) => p.uid === uid)?.nickname ?? "لاعب";
+
+        const messages: Array<{ text: string; eventType: string }> = [
+          {
+            text: `عاش! ${actorName} نزّل جوز بإيده 🎯`,
+            eventType: "pair_matched",
+          },
+        ];
+        for (const esc of nextRound.lastMove?.finishedPlayerIds ?? []) {
+          const escName = players.find((p) => p.uid === esc)?.nickname ?? "لاعب";
+          messages.push({
+            text: `${escName} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨`,
+            eventType: "player_escaped",
+          });
+        }
+        if (
+          prevRound.phase === "RESOLVING_INITIAL_PAIRS" &&
+          nextRound.phase === "WAITING_FOR_DRAW"
+        ) {
+          const firstName = players.find((p) => p.uid === nextRound.currentPlayerId)?.nickname ?? "لاعب";
+          messages.push({
+            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب 🃏`,
+            eventType: "draw_phase_started",
+          });
+        }
+
+        const completion = buildRoundCompletion(nextRound);
+
+        const { data: commitRes, error: commitErr } = await adminClient.rpc("rpc_commit_round", {
+          p: {
+            uid,
+            roomId,
+            actionType: "discard_pair",
+            actionId,
+            playerOrder: null,
+            expectedRoundVersion: expectedVersion,
+            round: {
+              roundId: nextRound.id,
+              roundNumber: room.roundNumber,
+              version: nextRound.version,
+              status: nextRound.status,
+              publicState: pub,
+              secretState: nextRound,
+              hands: nextRound.hands,
+            },
+            newDiscards: toDiscardedPairs(
+              nextRound.discarded.slice(prevRound.discarded.length),
+              nextRound.turnNumber,
+              uid,
+            ),
+            messages,
+            completion,
+            result: {
+              applied: true,
+              alreadyApplied: false,
+              version: nextRound.version,
+              phase: nextRound.phase,
+              discardCount: nextRound.discarded.length,
+              roundFinished: nextRound.status === "finished",
+            },
+          },
+        });
+        if (commitErr) throw commitErr;
+        return jsonResponse(commitRes);
+      }
+
+      // ----------------------------------------------------------------------
+      // 7c. confirmInitialPairs («خلصت تنزيل»)
+      // ----------------------------------------------------------------------
+      case "confirmInitialPairs": {
+        const roomId = String(body.roomId || "");
+        const actionId = String(body.actionId || "").trim();
+        const expectedVersion = Number(body.expectedVersion ?? body.expectedStateVersion);
+
+        if (!roomId || !actionId) {
+          return errorResponse("بيانات التأكيد غير مكتملة", "invalid_argument", 400);
+        }
+        if (!Number.isSafeInteger(expectedVersion)) {
+          return errorResponse("إصدار الدور غير صالح", "invalid_argument", 400);
+        }
+
+        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_context", {
+          p: { roomId, uid },
+        });
+        if (ctxErr) throw ctxErr;
+
+        const { data: priorAction } = await adminClient
+          .from("game_actions")
+          .select("user_id, result")
+          .eq("room_id", roomId)
+          .eq("action_id", actionId)
+          .maybeSingle();
+        if (priorAction) {
+          if (priorAction.user_id !== uid) {
+            return errorResponse("الحركة دي تخص لاعب تاني", "forbidden", 403);
+          }
+          return jsonResponse({ ...(priorAction.result as Record<string, unknown>), applied: false, alreadyApplied: true });
+        }
+
+        const room = ctx.room;
+        if (room.status !== "playing") {
+          return errorResponse("الجولة مش شغالة دلوقتي", "conflict", 409);
+        }
+        const prevRound = ctx.secret as RoundState | undefined;
+        if (!prevRound) {
+          return errorResponse("بيانات الجولة مش موجودة", "not_found", 404);
+        }
+
+        let nextRound: RoundState;
+        try {
+          nextRound = executeConfirmInitialPairs(prevRound, {
+            actorId: uid,
+            expectedVersion,
+          });
+        } catch (engineErr) {
+          if (engineErr instanceof GameRuleError) {
+            return errorResponse(engineErr.message, engineErr.code, 409);
+          }
+          throw engineErr;
+        }
+
+        const pub = publicView(nextRound);
+        const players = room.players as Array<{ uid: string; nickname: string }>;
+        const actorName = players.find((p) => p.uid === uid)?.nickname ?? "لاعب";
+
+        const messages: Array<{ text: string; eventType: string }> = [];
+        if (nextRound.phase === "WAITING_FOR_DRAW") {
+          const firstName = players.find((p) => p.uid === nextRound.currentPlayerId)?.nickname ?? "لاعب";
+          messages.push({
+            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب 🃏🔥`,
+            eventType: "draw_phase_started",
+          });
+        } else if (nextRound.status === "playing") {
+          messages.push({
+            text: `${actorName} خلص تنزيل أجوازه ✅`,
+            eventType: "initial_pairs_confirmed",
+          });
+        }
+
+        const completion = buildRoundCompletion(nextRound);
+
+        const { data: commitRes, error: commitErr } = await adminClient.rpc("rpc_commit_round", {
+          p: {
+            uid,
+            roomId,
+            actionType: "confirm_initial_pairs",
+            actionId,
+            playerOrder: null,
+            expectedRoundVersion: expectedVersion,
+            round: {
+              roundId: nextRound.id,
+              roundNumber: room.roundNumber,
+              version: nextRound.version,
+              status: nextRound.status,
+              publicState: pub,
+              secretState: nextRound,
+              hands: nextRound.hands,
+            },
+            newDiscards: [],
+            messages,
+            completion,
+            result: {
+              applied: true,
+              alreadyApplied: false,
+              version: nextRound.version,
+              phase: nextRound.phase,
               roundFinished: nextRound.status === "finished",
             },
           },

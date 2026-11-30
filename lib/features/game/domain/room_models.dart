@@ -6,7 +6,7 @@ class PlayerProfile {
     required this.nickname,
     required this.avatarId,
     this.soundEnabled = true,
-    this.soundVolume = 0.78,
+    this.soundVolume = 0.12,
     this.hapticsEnabled = true,
     this.reducedMotion = false,
     this.effectsQualityKey = 'full',
@@ -244,10 +244,14 @@ class PublicRoundModel {
     required this.status,
     required this.loserId,
     required this.discardCount,
+    this.phase = 'WAITING_FOR_DRAW',
+    this.initialPairsDone = const [],
+    this.pendingPairPlayerId,
     this.turnDeadlineMs,
     this.lastMovePairsRemoved = 0,
     this.lastMoveActorId,
     this.lastMoveTargetId,
+    this.lastMoveAction,
   });
 
   factory PublicRoundModel.fromMap(Map<String, dynamic> map) {
@@ -261,6 +265,7 @@ class PublicRoundModel {
     final lastMove = map['lastMove'] is Map
         ? Map<String, dynamic>.from(map['lastMove'] as Map)
         : null;
+    final statusStr = (map['status'] ?? 'playing').toString();
     return PublicRoundModel(
       id: (map['id'] ?? 'round_1').toString(),
       playerOrder: (map['playerOrder'] as List<dynamic>? ?? [])
@@ -271,17 +276,25 @@ class PublicRoundModel {
       finishOrder: (map['finishOrder'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
+      initialPairsDone: (map['initialPairsDone'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      pendingPairPlayerId: map['pendingPairPlayerId']?.toString(),
       currentPlayerId: map['currentPlayerId']?.toString(),
       drawTargetId: map['drawTargetId']?.toString(),
       turnNumber: (map['turnNumber'] as num?)?.toInt() ?? 0,
       version: (map['version'] as num?)?.toInt() ?? 0,
-      status: (map['status'] ?? 'playing').toString(),
+      status: statusStr,
+      phase: (map['phase'] ??
+              (statusStr == 'finished' ? 'ROUND_COMPLETED' : 'WAITING_FOR_DRAW'))
+          .toString(),
       loserId: map['loserId']?.toString(),
       discardCount: (map['discardCount'] as num?)?.toInt() ?? 0,
       turnDeadlineMs: (map['turnDeadlineMs'] as num?)?.toInt(),
       lastMovePairsRemoved: (lastMove?['pairsRemoved'] as num?)?.toInt() ?? 0,
       lastMoveActorId: lastMove?['actorId']?.toString(),
       lastMoveTargetId: lastMove?['targetId']?.toString(),
+      lastMoveAction: lastMove?['action']?.toString(),
     );
   }
 
@@ -290,17 +303,32 @@ class PublicRoundModel {
   final String direction;
   final Map<String, int> handCounts;
   final List<String> finishOrder;
+  final List<String> initialPairsDone;
+  final String? pendingPairPlayerId;
   final String? currentPlayerId;
   final String? drawTargetId;
   final int turnNumber;
   final int version;
   final String status;
+  final String phase;
   final String? loserId;
   final int discardCount;
   final int? turnDeadlineMs;
   final int lastMovePairsRemoved;
   final String? lastMoveActorId;
   final String? lastMoveTargetId;
+  final String? lastMoveAction;
+
+  bool get isInitialPairsPhase =>
+      status == 'playing' && phase == 'RESOLVING_INITIAL_PAIRS';
+
+  bool get isWaitingForDraw =>
+      status == 'playing' && phase == 'WAITING_FOR_DRAW';
+
+  bool get isResolvingPostDrawPair =>
+      status == 'playing' && phase == 'RESOLVING_PAIRS';
+
+  bool isInitialPairsConfirmed(String uid) => initialPairsDone.contains(uid);
 }
 
 class ChatMessageModel {

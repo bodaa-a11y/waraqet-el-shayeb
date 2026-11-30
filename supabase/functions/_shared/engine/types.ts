@@ -29,8 +29,9 @@ export interface Card {
 }
 
 export interface MoveSummary {
+  readonly action?: "draw" | "discard_pair" | "confirm_initial_pairs";
   readonly actorId: PlayerId;
-  readonly targetId: PlayerId;
+  readonly targetId: PlayerId | null;
   readonly pairsRemoved: number;
   readonly finishedPlayerIds: readonly PlayerId[];
   readonly turnNumber: number;
@@ -38,11 +39,14 @@ export interface MoveSummary {
 
 export interface RoundState {
   readonly id: string;
+  readonly roundNumber?: number;
   readonly playerOrder: readonly PlayerId[];
   readonly direction: Direction;
   readonly hands: Readonly<Record<PlayerId, readonly Card[]>>;
   readonly discarded: readonly Card[];
   readonly finishOrder: readonly PlayerId[];
+  readonly initialPairsDone: readonly PlayerId[];
+  readonly pendingPairPlayerId: PlayerId | null;
   readonly currentPlayerId: PlayerId | null;
   readonly turnNumber: number;
   readonly version: number;
@@ -60,12 +64,25 @@ export interface DrawAction {
   readonly expectedVersion: number;
 }
 
+export interface DiscardPairAction {
+  readonly actorId: PlayerId;
+  readonly cardIds: readonly [string, string];
+  readonly expectedVersion: number;
+}
+
+export interface ConfirmInitialPairsAction {
+  readonly actorId: PlayerId;
+  readonly expectedVersion: number;
+}
+
 export interface PublicRoundState {
   readonly id: string;
   readonly playerOrder: readonly PlayerId[];
   readonly direction: Direction;
   readonly handCounts: Readonly<Record<PlayerId, number>>;
   readonly finishOrder: readonly PlayerId[];
+  readonly initialPairsDone: readonly PlayerId[];
+  readonly pendingPairPlayerId: PlayerId | null;
   readonly currentPlayerId: PlayerId | null;
   readonly drawTargetId: PlayerId | null;
   readonly turnNumber: number;

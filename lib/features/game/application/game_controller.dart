@@ -43,7 +43,16 @@ class PlayerProfileNotifier extends StateNotifier<PlayerProfile> {
       final nickname = prefs.getString('shayeb_nickname') ?? 'معلم القهوة';
       final avatarId = prefs.getString('shayeb_avatar') ?? 'avatar_1';
       final sound = prefs.getBool('shayeb_sound') ?? true;
-      final soundVolume = prefs.getDouble('shayeb_sound_volume') ?? 0.78;
+      var soundVolume =
+          prefs.getDouble('shayeb_sound_volume') ?? ShayebSoundService.defaultVolume;
+      final volSchema = prefs.getInt('shayeb_sound_vol_schema') ?? 1;
+      if (volSchema < 2) {
+        if (soundVolume >= 0.50) {
+          soundVolume = ShayebSoundService.defaultVolume;
+          await prefs.setDouble('shayeb_sound_volume', soundVolume);
+        }
+        await prefs.setInt('shayeb_sound_vol_schema', 2);
+      }
       final haptics = prefs.getBool('shayeb_haptics') ?? true;
       final reducedMotion = prefs.getBool('shayeb_reduced_motion') ?? false;
       final effectsQualityKey =
@@ -121,7 +130,7 @@ class PlayerProfileNotifier extends StateNotifier<PlayerProfile> {
       nickname: 'معلم القهوة',
       avatarId: 'avatar_1',
       soundEnabled: true,
-      soundVolume: 0.78,
+      soundVolume: ShayebSoundService.defaultVolume,
       hapticsEnabled: true,
       reducedMotion: false,
       effectsQualityKey: 'full',
@@ -333,10 +342,13 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       if (prevVersion != null && pub.version != prevVersion) {
         if (pub.lastMovePairsRemoved > 0) {
           _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.pairMatched);
-        } else {
+        } else if (pub.lastMoveAction == 'draw' ||
+            (pub.lastMoveAction == null && pub.lastMoveTargetId != null)) {
           _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.cardDraw);
         }
-        if (pub.status == 'playing' && pub.currentPlayerId == _profile.uid) {
+        if (pub.status == 'playing' &&
+            pub.isWaitingForDraw &&
+            pub.currentPlayerId == _profile.uid) {
           _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.yourTurn);
         }
       }
@@ -348,7 +360,7 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
         return;
       }
       final rawCards = (snap.data()!['cards'] as List<dynamic>? ?? [])
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((m) => PlayingCardModel.fromMap(Map<String, dynamic>.from(m)))
           .toList();
       state = state.copyWith(ownHand: rawCards);
@@ -515,43 +527,17 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     _botTimer?.cancel();
 
     final playerOrder = room.players.map((p) => p.uid).toList();
-    final shuffled = ShayebDartRulesEngine.shuffleDeck(ShayebDartRulesEngine.makeDeck());
-    final rawHands = <String, List<PlayingCardModel>>{
+    final deck = ShayebDartRulesEngine.shuffleDeck(ShayebDartRulesEngine.makeDeck());
+
+    _localSecretHands = {
       for (final pid in playerOrder) pid: <PlayingCardModel>[],
     };
-    for (var i = 0; i < shuffled.length; i++) {
-      rawHands[playerOrder[i % playerOrder.length]]!.add(shuffled[i]);
+    for (var i = 0; i < deck.length; i++) {
+      _localSecretHands[playerOrder[i % playerOrder.length]]!.add(deck[i]);
     }
-
-    _localSecretHands = {};
     _localDiscarded = [];
-    final finishOrder = <String>[];
 
-    for (final pid in playerOrder) {
-      final res = ShayebDartRulesEngine.resolvePairs(rawHands[pid]!);
-      _localSecretHands[pid] = res.hand;
-      _localDiscarded.addAll(res.discarded);
-      if (res.hand.isEmpty) {
-        finishOrder.add(pid);
-      }
-    }
-
-    final active = playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
-    final isFinished = active.length == 1;
-    if (isFinished) {
-      finishOrder.add(active.first);
-    }
-
-    final currentTurn = isFinished ? null : active.first;
-    final drawTarget = currentTurn == null
-        ? null
-        : ShayebDartRulesEngine.nextActiveNeighbor(
-            playerOrder: playerOrder,
-            hands: _localSecretHands,
-            fromPlayerId: currentTurn,
-            direction: room.direction,
-          );
-
+    // All 49 cards are dealt face-up to each owner with NO automatic pair removal.
     final pubRound = PublicRoundModel(
       id: 'round_$roundNumber',
       playerOrder: playerOrder,
@@ -559,22 +545,23 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       handCounts: {
         for (final pid in playerOrder) pid: _localSecretHands[pid]!.length,
       },
-      finishOrder: finishOrder,
-      currentPlayerId: currentTurn,
-      drawTargetId: drawTarget,
+      finishOrder: const [],
+      initialPairsDone: const [],
+      pendingPairPlayerId: null,
+      currentPlayerId: null,
+      drawTargetId: null,
       turnNumber: 0,
       version: 0,
-      status: isFinished ? 'finished' : 'playing',
-      loserId: isFinished ? active.first : null,
-      discardCount: _localDiscarded.length,
-      turnDeadlineMs: room.turnTimerSeconds > 0
-          ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
-          : null,
+      status: 'playing',
+      phase: 'RESOLVING_INITIAL_PAIRS',
+      loserId: null,
+      discardCount: 0,
+      turnDeadlineMs: null,
     );
 
     final updatedRoom = _copyRoom(
       room,
-      status: isFinished ? 'round_results' : 'playing',
+      status: 'playing',
       roundNumber: roundNumber,
       clearChallenge: true,
     );
@@ -583,7 +570,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
       room: updatedRoom,
       publicRound: pubRound,
       ownHand: List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []),
-      bannerNotification: 'الورق اتوزع والأجواز نزلت! استعد للسحب 🃏🔥',
+      bannerNotification: ArEgStrings.initialPairsBanner,
+      clearError: true,
       messages: [
         ...state.messages,
         ChatMessageModel(
@@ -592,7 +580,8 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
           senderNickname: 'قهوة الشايب',
           senderAvatar: 'system',
           type: 'system',
-          text: 'بدأت الجولة $roundNumber من ${room.totalRounds}! ٤٩ ورقة اتوزعوا والأجواز اتشالت.',
+          text:
+              'بدأت الجولة $roundNumber من ${room.totalRounds}! ٤٩ ورقة اتوزعوا — كل لاعب يصفّي أجوازه بإيده الأول 🃏✨',
         ),
       ],
     );
@@ -600,12 +589,563 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     _scheduleBotTurnIfNeeded();
   }
 
+  /// Manually discards ONE selected matching pair (`cardIdA`, `cardIdB`) for the local player.
+  Future<bool> discardPair(String cardIdA, String cardIdB) async {
+    final room = state.room;
+    final pub = state.publicRound;
+    if (room == null || pub == null || state.isActionPending) return false;
+    if (pub.status != 'playing') return false;
+
+    final allowed =
+        (pub.isInitialPairsPhase && !pub.isInitialPairsConfirmed(_profile.uid)) ||
+            (pub.isResolvingPostDrawPair && pub.pendingPairPlayerId == _profile.uid);
+    if (!allowed) {
+      state = state.copyWith(errorMessage: 'مش وقت تنزيل أجواز دلوقتي');
+      return false;
+    }
+
+    PlayingCardModel? cardA;
+    PlayingCardModel? cardB;
+    for (final c in state.ownHand) {
+      if (c.id == cardIdA) cardA = c;
+      if (c.id == cardIdB) cardB = c;
+    }
+    if (cardA == null || cardB == null) {
+      state = state.copyWith(errorMessage: 'الورق المختار مش في إيدك');
+      return false;
+    }
+    if (cardA.isElShayeb || cardB.isElShayeb) {
+      state = state.copyWith(
+        errorMessage: 'ورقة الشايب مالهاش جوز ومينفعش تنزل!',
+      );
+      return false;
+    }
+    if (!ShayebDartRulesEngine.isValidManualPair(cardA, cardB)) {
+      state = state.copyWith(
+        errorMessage: 'الورقتين لازم يكونوا من نفس الرقم يا معلم',
+      );
+      return false;
+    }
+
+    if (state.isOnlineFirebase) {
+      state = state.copyWith(isActionPending: true, clearError: true);
+      try {
+        await bridge.discardPair(
+          roomId: room.roomId,
+          cardIds: [cardIdA, cardIdB],
+          expectedVersion: pub.version,
+        );
+        return true;
+      } catch (e) {
+        state = state.copyWith(errorMessage: 'تعذر تنزيل الزوج: $e');
+        return false;
+      } finally {
+        state = state.copyWith(isActionPending: false);
+      }
+    }
+
+    return _executeLocalDiscardPair(
+      actorId: _profile.uid,
+      cardIdA: cardIdA,
+      cardIdB: cardIdB,
+    );
+  }
+
+  /// Confirms the player has finished discarding all initial pairs ("خلصت تنزيل").
+  Future<bool> confirmInitialPairs() async {
+    final room = state.room;
+    final pub = state.publicRound;
+    if (room == null || pub == null || state.isActionPending) return false;
+    if (!pub.isInitialPairsPhase || pub.isInitialPairsConfirmed(_profile.uid)) {
+      return false;
+    }
+    if (ShayebDartRulesEngine.hasResolvablePair(state.ownHand)) {
+      state = state.copyWith(
+        errorMessage: 'لسه معاك جوز متطابق في إيدك، نزّله الأول!',
+      );
+      return false;
+    }
+
+    unawaited(_ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap));
+
+    if (state.isOnlineFirebase) {
+      state = state.copyWith(isActionPending: true, clearError: true);
+      try {
+        await bridge.confirmInitialPairs(
+          roomId: room.roomId,
+          expectedVersion: pub.version,
+        );
+        return true;
+      } catch (e) {
+        state = state.copyWith(errorMessage: 'تعذر تأكيد التصفية: $e');
+        return false;
+      } finally {
+        state = state.copyWith(isActionPending: false);
+      }
+    }
+
+    return _executeLocalConfirmInitialPairs(actorId: _profile.uid);
+  }
+
+  bool _executeLocalDiscardPair({
+    required String actorId,
+    required String cardIdA,
+    required String cardIdB,
+  }) {
+    final room = state.room;
+    final pub = state.publicRound;
+    if (room == null || pub == null || pub.status != 'playing') return false;
+
+    final actorHand = _localSecretHands[actorId] ?? const [];
+    ({List<PlayingCardModel> hand, List<PlayingCardModel> discarded}) result;
+    try {
+      result = ShayebDartRulesEngine.removeSpecificPair(actorHand, cardIdA, cardIdB);
+    } on ArgumentError catch (err) {
+      if (actorId == _profile.uid) {
+        state = state.copyWith(errorMessage: err.message.toString());
+      }
+      return false;
+    }
+
+    _localSecretHands[actorId] = result.hand;
+    _localDiscarded.addAll(result.discarded);
+
+    final finishOrder = List<String>.from(pub.finishOrder);
+    final newlyFinished = <String>[];
+    if (result.hand.isEmpty && !finishOrder.contains(actorId)) {
+      finishOrder.add(actorId);
+      newlyFinished.add(actorId);
+    }
+
+    final initialDone = List<String>.from(pub.initialPairsDone);
+    if (pub.isInitialPairsPhase &&
+        result.hand.isEmpty &&
+        !initialDone.contains(actorId)) {
+      initialDone.add(actorId);
+    }
+
+    _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.pairMatched);
+
+    final messages = List<ChatMessageModel>.from(state.messages);
+    final actorName = room.nicknameOf(actorId);
+    messages.add(
+      ChatMessageModel(
+        id: 'sys_pair_${pub.version + 1}_$actorId',
+        senderUid: 'system',
+        senderNickname: 'قهوة الشايب',
+        senderAvatar: 'system',
+        type: 'system',
+        text: '$actorName نزّل جوز بإيده 🎯',
+      ),
+    );
+    for (final escId in newlyFinished) {
+      messages.add(
+        ChatMessageModel(
+          id: 'sys_esc_${pub.version + 1}_$escId',
+          senderUid: 'system',
+          senderNickname: 'قهوة الشايب',
+          senderAvatar: 'system',
+          type: 'system',
+          text: '${room.nicknameOf(escId)} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
+        ),
+      );
+    }
+
+    if (pub.isInitialPairsPhase) {
+      if (initialDone.length >= pub.playerOrder.length) {
+        _enterLocalDrawingOrFinish(
+          room: room,
+          pub: pub,
+          finishOrder: finishOrder,
+          initialDone: initialDone,
+          messages: messages,
+          lastMovePairsRemoved: 1,
+          lastMoveActorId: actorId,
+          lastMoveAction: 'discard_pair',
+        );
+        return true;
+      }
+
+      final nextPub = PublicRoundModel(
+        id: pub.id,
+        playerOrder: pub.playerOrder,
+        direction: pub.direction,
+        handCounts: {
+          for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+        },
+        finishOrder: finishOrder,
+        initialPairsDone: initialDone,
+        pendingPairPlayerId: null,
+        currentPlayerId: null,
+        drawTargetId: null,
+        turnNumber: pub.turnNumber,
+        version: pub.version + 1,
+        status: 'playing',
+        phase: 'RESOLVING_INITIAL_PAIRS',
+        loserId: null,
+        discardCount: _localDiscarded.length,
+        turnDeadlineMs: null,
+        lastMovePairsRemoved: 1,
+        lastMoveActorId: actorId,
+        lastMoveTargetId: null,
+        lastMoveAction: 'discard_pair',
+      );
+
+      final banner = actorId == _profile.uid
+          ? (ShayebDartRulesEngine.hasResolvablePair(result.hand)
+              ? ArEgStrings.pairRemoved
+              : 'مفيش أجواز تانية معاك — اضغط «خلصت تنزيل»!')
+          : state.bannerNotification;
+
+      state = state.copyWith(
+        publicRound: nextPub,
+        ownHand: _syncLocalOwnHand(actorId),
+        messages: messages,
+        bannerNotification: banner,
+        clearError: true,
+      );
+      _scheduleBotTurnIfNeeded();
+      return true;
+    }
+
+    // Post-draw manual pair resolution (`RESOLVING_PAIRS`)
+    final active =
+        pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
+    if (ShayebDartRulesEngine.hasResolvablePair(result.hand)) {
+      final nextPub = PublicRoundModel(
+        id: pub.id,
+        playerOrder: pub.playerOrder,
+        direction: pub.direction,
+        handCounts: {
+          for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+        },
+        finishOrder: finishOrder,
+        initialPairsDone: initialDone,
+        pendingPairPlayerId: actorId,
+        currentPlayerId: actorId,
+        drawTargetId: null,
+        turnNumber: pub.turnNumber,
+        version: pub.version + 1,
+        status: 'playing',
+        phase: 'RESOLVING_PAIRS',
+        loserId: null,
+        discardCount: _localDiscarded.length,
+        turnDeadlineMs: room.turnTimerSeconds > 0
+            ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+            : null,
+        lastMovePairsRemoved: 1,
+        lastMoveActorId: actorId,
+        lastMoveTargetId: null,
+        lastMoveAction: 'discard_pair',
+      );
+
+      state = state.copyWith(
+        publicRound: nextPub,
+        ownHand: _syncLocalOwnHand(actorId),
+        messages: messages,
+        bannerNotification:
+            actorId == _profile.uid ? ArEgStrings.postDrawPairBanner : null,
+        clearError: true,
+      );
+      _scheduleBotTurnIfNeeded();
+      return true;
+    }
+
+    if (active.length <= 1) {
+      final loserId = active.isNotEmpty ? active.first : actorId;
+      if (!finishOrder.contains(loserId)) finishOrder.add(loserId);
+      _finishLocalRoundState(
+        room: room,
+        pub: pub,
+        finishOrder: finishOrder,
+        initialDone: initialDone,
+        loserId: loserId,
+        messages: messages,
+        lastMovePairsRemoved: 1,
+        lastMoveActorId: actorId,
+        lastMoveTargetId: null,
+        lastMoveAction: 'discard_pair',
+        actorHandChanged: actorId == _profile.uid,
+      );
+      return true;
+    }
+
+    final nextTurn = ShayebDartRulesEngine.nextActiveNeighbor(
+      playerOrder: pub.playerOrder,
+      hands: _localSecretHands,
+      fromPlayerId: actorId,
+      direction: pub.direction,
+    );
+    final nextTarget = nextTurn == null
+        ? null
+        : ShayebDartRulesEngine.nextActiveNeighbor(
+            playerOrder: pub.playerOrder,
+            hands: _localSecretHands,
+            fromPlayerId: nextTurn,
+            direction: pub.direction,
+          );
+
+    final nextPub = PublicRoundModel(
+      id: pub.id,
+      playerOrder: pub.playerOrder,
+      direction: pub.direction,
+      handCounts: {
+        for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+      },
+      finishOrder: finishOrder,
+      initialPairsDone: initialDone,
+      pendingPairPlayerId: null,
+      currentPlayerId: nextTurn,
+      drawTargetId: nextTarget,
+      turnNumber: pub.turnNumber,
+      version: pub.version + 1,
+      status: 'playing',
+      phase: 'WAITING_FOR_DRAW',
+      loserId: null,
+      discardCount: _localDiscarded.length,
+      turnDeadlineMs: room.turnTimerSeconds > 0
+          ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+          : null,
+      lastMovePairsRemoved: 1,
+      lastMoveActorId: actorId,
+      lastMoveTargetId: null,
+      lastMoveAction: 'discard_pair',
+    );
+
+    if (nextTurn == _profile.uid) {
+      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.yourTurn);
+    }
+
+    state = state.copyWith(
+      publicRound: nextPub,
+      ownHand: _syncLocalOwnHand(actorId),
+      messages: messages,
+      bannerNotification: actorId == _profile.uid
+          ? ArEgStrings.pairRemoved
+          : (nextTurn == _profile.uid ? ArEgStrings.yourTurn : null),
+      clearError: true,
+    );
+    _scheduleBotTurnIfNeeded();
+    return true;
+  }
+
+  bool _executeLocalConfirmInitialPairs({required String actorId}) {
+    final room = state.room;
+    final pub = state.publicRound;
+    if (room == null || pub == null || !pub.isInitialPairsPhase) return false;
+
+    final actorHand = _localSecretHands[actorId] ?? const [];
+    if (ShayebDartRulesEngine.hasResolvablePair(actorHand)) {
+      if (actorId == _profile.uid) {
+        state = state.copyWith(
+          errorMessage: 'لسه معاك جوز متطابق في إيدك، نزّله الأول!',
+        );
+      }
+      return false;
+    }
+
+    final initialDone = List<String>.from(pub.initialPairsDone);
+    if (initialDone.contains(actorId)) return false;
+    initialDone.add(actorId);
+
+    final messages = List<ChatMessageModel>.from(state.messages);
+    messages.add(
+      ChatMessageModel(
+        id: 'sys_done_${pub.version + 1}_$actorId',
+        senderUid: 'system',
+        senderNickname: 'قهوة الشايب',
+        senderAvatar: 'system',
+        type: 'system',
+        text: '${room.nicknameOf(actorId)} خلص تنزيل أجوازه ✅',
+      ),
+    );
+
+    if (initialDone.length >= pub.playerOrder.length) {
+      _enterLocalDrawingOrFinish(
+        room: room,
+        pub: pub,
+        finishOrder: List<String>.from(pub.finishOrder),
+        initialDone: initialDone,
+        messages: messages,
+        lastMovePairsRemoved: 0,
+        lastMoveActorId: actorId,
+        lastMoveAction: 'confirm_initial_pairs',
+      );
+      return true;
+    }
+
+    final nextPub = PublicRoundModel(
+      id: pub.id,
+      playerOrder: pub.playerOrder,
+      direction: pub.direction,
+      handCounts: {
+        for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+      },
+      finishOrder: pub.finishOrder,
+      initialPairsDone: initialDone,
+      pendingPairPlayerId: null,
+      currentPlayerId: null,
+      drawTargetId: null,
+      turnNumber: pub.turnNumber,
+      version: pub.version + 1,
+      status: 'playing',
+      phase: 'RESOLVING_INITIAL_PAIRS',
+      loserId: null,
+      discardCount: _localDiscarded.length,
+      turnDeadlineMs: null,
+      lastMovePairsRemoved: 0,
+      lastMoveActorId: actorId,
+      lastMoveTargetId: null,
+      lastMoveAction: 'confirm_initial_pairs',
+    );
+
+    state = state.copyWith(
+      publicRound: nextPub,
+      messages: messages,
+      bannerNotification: actorId == _profile.uid
+          ? 'تمام! مستنيين باقي اللعيبة يخلّصوا تنزيل...'
+          : state.bannerNotification,
+      clearError: true,
+    );
+    _scheduleBotTurnIfNeeded();
+    return true;
+  }
+
+  void _enterLocalDrawingOrFinish({
+    required RoomStateModel room,
+    required PublicRoundModel pub,
+    required List<String> finishOrder,
+    required List<String> initialDone,
+    required List<ChatMessageModel> messages,
+    required int lastMovePairsRemoved,
+    required String lastMoveActorId,
+    required String lastMoveAction,
+  }) {
+    final active =
+        pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
+    if (active.length <= 1) {
+      final loserId = active.isNotEmpty ? active.first : pub.playerOrder.last;
+      if (!finishOrder.contains(loserId)) finishOrder.add(loserId);
+      _finishLocalRoundState(
+        room: room,
+        pub: pub,
+        finishOrder: finishOrder,
+        initialDone: initialDone,
+        loserId: loserId,
+        messages: messages,
+        lastMovePairsRemoved: lastMovePairsRemoved,
+        lastMoveActorId: lastMoveActorId,
+        lastMoveTargetId: null,
+        lastMoveAction: lastMoveAction,
+        actorHandChanged: lastMoveActorId == _profile.uid,
+      );
+      return;
+    }
+
+    final startIdx = (max(0, room.roundNumber - 1)) % pub.playerOrder.length;
+    var firstPlayer = active.first;
+    for (var k = 0; k < pub.playerOrder.length; k++) {
+      final candidate = pub.playerOrder[(startIdx + k) % pub.playerOrder.length];
+      if (_localSecretHands[candidate]!.isNotEmpty) {
+        firstPlayer = candidate;
+        break;
+      }
+    }
+    final drawTarget = ShayebDartRulesEngine.nextActiveNeighbor(
+      playerOrder: pub.playerOrder,
+      hands: _localSecretHands,
+      fromPlayerId: firstPlayer,
+      direction: pub.direction,
+    );
+
+    final firstName = room.nicknameOf(firstPlayer);
+    messages.add(
+      ChatMessageModel(
+        id: 'sys_drawstart_${pub.version + 1}',
+        senderUid: 'system',
+        senderNickname: 'قهوة الشايب',
+        senderAvatar: 'system',
+        type: 'system',
+        text: 'كل اللعيبة خلصوا تنزيل! دور $firstName يبدأ السحب 🃏🔥',
+      ),
+    );
+
+    final nextPub = PublicRoundModel(
+      id: pub.id,
+      playerOrder: pub.playerOrder,
+      direction: pub.direction,
+      handCounts: {
+        for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+      },
+      finishOrder: finishOrder,
+      initialPairsDone: initialDone,
+      pendingPairPlayerId: null,
+      currentPlayerId: firstPlayer,
+      drawTargetId: drawTarget,
+      turnNumber: pub.turnNumber,
+      version: pub.version + 1,
+      status: 'playing',
+      phase: 'WAITING_FOR_DRAW',
+      loserId: null,
+      discardCount: _localDiscarded.length,
+      turnDeadlineMs: room.turnTimerSeconds > 0
+          ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+          : null,
+      lastMovePairsRemoved: lastMovePairsRemoved,
+      lastMoveActorId: lastMoveActorId,
+      lastMoveTargetId: null,
+      lastMoveAction: lastMoveAction,
+    );
+
+    if (firstPlayer == _profile.uid) {
+      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.yourTurn);
+    }
+
+    state = state.copyWith(
+      publicRound: nextPub,
+      ownHand: _syncLocalOwnHand(lastMoveActorId),
+      messages: messages,
+      bannerNotification: firstPlayer == _profile.uid
+          ? ArEgStrings.yourTurn
+          : 'بدأ السحب! دور $firstName',
+      clearError: true,
+    );
+    _scheduleBotTurnIfNeeded();
+  }
+
+  List<PlayingCardModel> _syncLocalOwnHand(String actorId) {
+    if (actorId == _profile.uid) {
+      return List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []);
+    }
+    final authSet = {
+      for (final c in _localSecretHands[_profile.uid] ?? const <PlayingCardModel>[])
+        c.id: c,
+    };
+    final preserved = state.ownHand.where((c) => authSet.containsKey(c.id)).toList();
+    if (preserved.length == authSet.length) {
+      return preserved;
+    }
+    return List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []);
+  }
+
   /// Draws a card from the legal target opponent.
   Future<void> drawCardFromTarget(int cardIndex) async {
     final room = state.room;
     final pub = state.publicRound;
     if (room == null || pub == null || state.isActionPending) return;
-    if (pub.status != 'playing' || pub.currentPlayerId != _profile.uid) return;
+    if (!pub.isWaitingForDraw || pub.currentPlayerId != _profile.uid) {
+      if (pub.isInitialPairsPhase) {
+        state = state.copyWith(
+          errorMessage: 'استنى لما كل اللعيبة يخلّصوا تنزيل أجوازهم الأول!',
+        );
+      } else if (pub.isResolvingPostDrawPair &&
+          pub.pendingPairPlayerId == _profile.uid) {
+        state = state.copyWith(
+          errorMessage: 'نزّل الجوز اللي معاك الأول قبل السحب الجاي!',
+        );
+      }
+      return;
+    }
 
     if (state.isOnlineFirebase) {
       state = state.copyWith(isActionPending: true, clearError: true);
@@ -629,7 +1169,7 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
   void _executeLocalDraw({required String actorId, required int cardIndex}) {
     final room = state.room;
     final pub = state.publicRound;
-    if (room == null || pub == null || pub.status != 'playing') return;
+    if (room == null || pub == null || !pub.isWaitingForDraw) return;
     if (pub.currentPlayerId != actorId) return;
 
     final targetId = ShayebDartRulesEngine.nextActiveNeighbor(
@@ -645,36 +1185,107 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
 
     final drawnCard = targetHand.removeAt(cardIndex);
     final actorHand = [..._localSecretHands[actorId]!, drawnCard];
-    final resolved = ShayebDartRulesEngine.resolvePairs(actorHand);
 
     _localSecretHands[targetId] = targetHand;
-    _localSecretHands[actorId] = resolved.hand;
-    _localDiscarded.addAll(resolved.discarded);
+    _localSecretHands[actorId] = actorHand;
 
     final finishOrder = List<String>.from(pub.finishOrder);
     final newlyFinished = <String>[];
-    for (final pid in [targetId, actorId]) {
-      if (_localSecretHands[pid]!.isEmpty && !finishOrder.contains(pid)) {
-        finishOrder.add(pid);
-        newlyFinished.add(pid);
-      }
+    if (_localSecretHands[targetId]!.isEmpty && !finishOrder.contains(targetId)) {
+      finishOrder.add(targetId);
+      newlyFinished.add(targetId);
     }
 
-    final active = pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
-    final isFinished = active.length == 1;
-    final loserId = isFinished ? active.first : null;
-    if (loserId != null && !finishOrder.contains(loserId)) {
-      finishOrder.add(loserId);
+    final newMessages = List<ChatMessageModel>.from(state.messages);
+    for (final escapedId in newlyFinished) {
+      newMessages.add(
+        ChatMessageModel(
+          id: 'sys_esc_${pub.version + 1}_$escapedId',
+          senderUid: 'system',
+          senderNickname: 'قهوة الشايب',
+          senderAvatar: 'system',
+          type: 'system',
+          text: '${room.nicknameOf(escapedId)} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
+        ),
+      );
     }
 
-    final nextTurn = isFinished
-        ? null
-        : ShayebDartRulesEngine.nextActiveNeighbor(
-            playerOrder: pub.playerOrder,
-            hands: _localSecretHands,
-            fromPlayerId: actorId,
-            direction: pub.direction,
-          );
+    _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.cardDraw);
+
+    final createdPair = ShayebDartRulesEngine.hasResolvablePair(actorHand);
+    if (createdPair) {
+      final nextPub = PublicRoundModel(
+        id: pub.id,
+        playerOrder: pub.playerOrder,
+        direction: pub.direction,
+        handCounts: {
+          for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+        },
+        finishOrder: finishOrder,
+        initialPairsDone: pub.initialPairsDone,
+        pendingPairPlayerId: actorId,
+        currentPlayerId: actorId,
+        drawTargetId: null,
+        turnNumber: pub.turnNumber + 1,
+        version: pub.version + 1,
+        status: 'playing',
+        phase: 'RESOLVING_PAIRS',
+        loserId: null,
+        discardCount: _localDiscarded.length,
+        turnDeadlineMs: room.turnTimerSeconds > 0
+            ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+            : null,
+        lastMovePairsRemoved: 0,
+        lastMoveActorId: actorId,
+        lastMoveTargetId: targetId,
+        lastMoveAction: 'draw',
+      );
+
+      final updatedOwn = actorId == _profile.uid
+          ? [...state.ownHand, drawnCard]
+          : _syncLocalOwnHand(actorId);
+      state = state.copyWith(
+        publicRound: nextPub,
+        ownHand: updatedOwn,
+        messages: newMessages,
+        bannerNotification: actorId == _profile.uid
+            ? ArEgStrings.postDrawPairBanner
+            : '${room.nicknameOf(actorId)} سحب ورقة وبيجهز ينزّل جوز...',
+        clearError: true,
+      );
+      _scheduleBotTurnIfNeeded();
+      return;
+    }
+
+    final active =
+        pub.playerOrder.where((pid) => _localSecretHands[pid]!.isNotEmpty).toList();
+    if (active.length == 1) {
+      final loserId = active.first;
+      if (!finishOrder.contains(loserId)) finishOrder.add(loserId);
+      _finishLocalRoundState(
+        room: room,
+        pub: pub,
+        finishOrder: finishOrder,
+        initialDone: pub.initialPairsDone,
+        loserId: loserId,
+        messages: newMessages,
+        lastMovePairsRemoved: 0,
+        lastMoveActorId: actorId,
+        lastMoveTargetId: targetId,
+        lastMoveAction: 'draw',
+        incrementTurn: true,
+        actorHandChanged: actorId == _profile.uid,
+        extraDrawnCardForLocal: actorId == _profile.uid ? drawnCard : null,
+      );
+      return;
+    }
+
+    final nextTurn = ShayebDartRulesEngine.nextActiveNeighbor(
+      playerOrder: pub.playerOrder,
+      hands: _localSecretHands,
+      fromPlayerId: actorId,
+      direction: pub.direction,
+    );
     final nextTarget = nextTurn == null
         ? null
         : ShayebDartRulesEngine.nextActiveNeighbor(
@@ -692,137 +1303,165 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
         for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
       },
       finishOrder: finishOrder,
+      initialPairsDone: pub.initialPairsDone,
+      pendingPairPlayerId: null,
       currentPlayerId: nextTurn,
       drawTargetId: nextTarget,
       turnNumber: pub.turnNumber + 1,
       version: pub.version + 1,
-      status: isFinished ? 'finished' : 'playing',
-      loserId: loserId,
+      status: 'playing',
+      phase: 'WAITING_FOR_DRAW',
+      loserId: null,
       discardCount: _localDiscarded.length,
-      turnDeadlineMs: isFinished || room.turnTimerSeconds <= 0
-          ? null
-          : DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000,
-      lastMovePairsRemoved: resolved.pairCount,
+      turnDeadlineMs: room.turnTimerSeconds > 0
+          ? DateTime.now().millisecondsSinceEpoch + room.turnTimerSeconds * 1000
+          : null,
+      lastMovePairsRemoved: 0,
       lastMoveActorId: actorId,
       lastMoveTargetId: targetId,
+      lastMoveAction: 'draw',
     );
 
-    final newMessages = List<ChatMessageModel>.from(state.messages);
-    final actorName = room.nicknameOf(actorId);
-    final targetName = room.nicknameOf(targetId);
-
     String? banner;
-    if (resolved.pairCount > 0) {
-      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.pairMatched);
-      banner = actorId == _profile.uid
-          ? ArEgStrings.pairRemoved
-          : '$actorName سحب من $targetName ونزل جوز 🎯';
-      newMessages.add(
-        ChatMessageModel(
-          id: 'sys_pair_${nextPub.version}',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text: '$actorName سحب من $targetName ونزل جوز 🎯',
-        ),
-      );
-    } else {
-      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.cardDraw);
-      if (actorId == _profile.uid && drawnCard.isElShayeb) {
-        _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.kingReveal);
-        banner = ArEgStrings.holdingShayebWarning;
-      }
+    if (actorId == _profile.uid && drawnCard.isElShayeb) {
+      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.kingReveal);
+      banner = ArEgStrings.holdingShayebWarning;
+    } else if (nextTurn == _profile.uid) {
+      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.yourTurn);
+      banner = ArEgStrings.yourTurn;
     }
 
-    for (final escapedId in newlyFinished) {
-      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.opponentEscaped);
-      final escapedName = room.nicknameOf(escapedId);
-      newMessages.add(
-        ChatMessageModel(
-          id: 'sys_esc_${nextPub.version}_$escapedId',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text: '$escapedName صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
-        ),
+    final updatedOwn = actorId == _profile.uid
+        ? [...state.ownHand, drawnCard]
+        : _syncLocalOwnHand(actorId);
+
+    state = state.copyWith(
+      publicRound: nextPub,
+      ownHand: updatedOwn,
+      messages: newMessages,
+      bannerNotification: banner,
+      clearError: true,
+    );
+
+    _scheduleBotTurnIfNeeded();
+  }
+
+  void _finishLocalRoundState({
+    required RoomStateModel room,
+    required PublicRoundModel pub,
+    required List<String> finishOrder,
+    required List<String> initialDone,
+    required String loserId,
+    required List<ChatMessageModel> messages,
+    required int lastMovePairsRemoved,
+    required String lastMoveActorId,
+    required String? lastMoveTargetId,
+    required String lastMoveAction,
+    bool incrementTurn = false,
+    bool actorHandChanged = false,
+    PlayingCardModel? extraDrawnCardForLocal,
+  }) {
+    _botTimer?.cancel();
+    _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.roundLost);
+
+    final pts = ShayebDartRulesEngine.roundPoints(finishOrder);
+    final newScores = Map<String, int>.from(room.scores);
+    final newLosses = Map<String, int>.from(room.losses);
+    final newFirsts = Map<String, int>.from(room.firstFinishes);
+
+    for (final p in room.players) {
+      newScores[p.uid] = (newScores[p.uid] ?? 0) + (pts[p.uid] ?? 0);
+    }
+    newLosses[loserId] = (newLosses[loserId] ?? 0) + 1;
+    if (finishOrder.isNotEmpty) {
+      final firstUid = finishOrder.first;
+      newFirsts[firstUid] = (newFirsts[firstUid] ?? 0) + 1;
+    }
+
+    final isMatchOver = room.roundNumber >= room.totalRounds;
+    final shouldChallenge = room.challengeMode == 'every_round' ||
+        (room.challengeMode == 'end_of_match' && isMatchOver);
+
+    ActiveChallengeModel? assignedChallenge;
+    if (shouldChallenge) {
+      final candidates = kEgyptianChallengesCatalog
+          .where((c) => !_localUsedChallenges.contains(c.id))
+          .toList();
+      final pool = candidates.isNotEmpty ? candidates : kEgyptianChallengesCatalog;
+      final picked = pool[Random().nextInt(pool.length)];
+      _localUsedChallenges.add(picked.id);
+      assignedChallenge = ActiveChallengeModel(
+        instanceId: 'ch_round_${room.roundNumber}',
+        roundNumber: room.roundNumber,
+        loserUid: loserId,
+        loserNickname: room.nicknameOf(loserId),
+        challenge: picked,
+        status: 'pending',
+        redrawCount: 0,
       );
     }
 
-    var updatedRoom = room;
-    if (isFinished && loserId != null) {
-      _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.roundLost);
-      final pts = ShayebDartRulesEngine.roundPoints(finishOrder);
-      final newScores = Map<String, int>.from(room.scores);
-      final newLosses = Map<String, int>.from(room.losses);
-      final newFirsts = Map<String, int>.from(room.firstFinishes);
+    final loserName = room.nicknameOf(loserId);
+    messages.add(
+      ChatMessageModel(
+        id: 'sys_end_${room.roundNumber}',
+        senderUid: 'system',
+        senderNickname: 'قهوة الشايب',
+        senderAvatar: 'system',
+        type: 'system',
+        text:
+            'الشايب لبس في $loserName! 👴👑 ${assignedChallenge != null ? "والحكم عليه: «${assignedChallenge.challenge.title}»" : ""}',
+      ),
+    );
 
-      for (final p in room.players) {
-        newScores[p.uid] = (newScores[p.uid] ?? 0) + (pts[p.uid] ?? 0);
-      }
-      newLosses[loserId] = (newLosses[loserId] ?? 0) + 1;
-      if (finishOrder.isNotEmpty) {
-        final firstUid = finishOrder.first;
-        newFirsts[firstUid] = (newFirsts[firstUid] ?? 0) + 1;
-      }
+    final nextPub = PublicRoundModel(
+      id: pub.id,
+      playerOrder: pub.playerOrder,
+      direction: pub.direction,
+      handCounts: {
+        for (final pid in pub.playerOrder) pid: _localSecretHands[pid]!.length,
+      },
+      finishOrder: finishOrder,
+      initialPairsDone: initialDone,
+      pendingPairPlayerId: null,
+      currentPlayerId: null,
+      drawTargetId: null,
+      turnNumber: incrementTurn ? pub.turnNumber + 1 : pub.turnNumber,
+      version: pub.version + 1,
+      status: 'finished',
+      phase: 'ROUND_COMPLETED',
+      loserId: loserId,
+      discardCount: _localDiscarded.length,
+      turnDeadlineMs: null,
+      lastMovePairsRemoved: lastMovePairsRemoved,
+      lastMoveActorId: lastMoveActorId,
+      lastMoveTargetId: lastMoveTargetId,
+      lastMoveAction: lastMoveAction,
+    );
 
-      final isMatchOver = room.roundNumber >= room.totalRounds;
-      final shouldChallenge = room.challengeMode == 'every_round' ||
-          (room.challengeMode == 'end_of_match' && isMatchOver);
+    final updatedRoom = _copyRoom(
+      room,
+      status: isMatchOver ? 'finished' : 'round_results',
+      scores: newScores,
+      losses: newLosses,
+      firstFinishes: newFirsts,
+      activeChallenge: assignedChallenge,
+    );
 
-      ActiveChallengeModel? assignedChallenge;
-      if (shouldChallenge) {
-        final candidates = kEgyptianChallengesCatalog
-            .where((c) => !_localUsedChallenges.contains(c.id))
-            .toList();
-        final pool = candidates.isNotEmpty ? candidates : kEgyptianChallengesCatalog;
-        final picked = pool[Random().nextInt(pool.length)];
-        _localUsedChallenges.add(picked.id);
-        assignedChallenge = ActiveChallengeModel(
-          instanceId: 'ch_round_${room.roundNumber}',
-          roundNumber: room.roundNumber,
-          loserUid: loserId,
-          loserNickname: room.nicknameOf(loserId),
-          challenge: picked,
-          status: 'pending',
-          redrawCount: 0,
-        );
-      }
-
-      final loserName = room.nicknameOf(loserId);
-      banner = 'الشايب لبس في $loserName! 👴👑';
-      newMessages.add(
-        ChatMessageModel(
-          id: 'sys_end_${room.roundNumber}',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text:
-              'الشايب لبس في $loserName! 👴👑 ${assignedChallenge != null ? "والحكم عليه: «${assignedChallenge.challenge.title}»" : ""}',
-        ),
-      );
-
-      updatedRoom = _copyRoom(
-        room,
-        status: isMatchOver ? 'finished' : 'round_results',
-        scores: newScores,
-        losses: newLosses,
-        firstFinishes: newFirsts,
-        activeChallenge: assignedChallenge,
-      );
-    }
+    final nextOwn = extraDrawnCardForLocal != null
+        ? [...state.ownHand, extraDrawnCardForLocal]
+        : (actorHandChanged
+            ? List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const [])
+            : _syncLocalOwnHand(lastMoveActorId));
 
     state = state.copyWith(
       room: updatedRoom,
       publicRound: nextPub,
-      ownHand: List<PlayingCardModel>.from(_localSecretHands[_profile.uid] ?? const []),
-      messages: newMessages,
-      bannerNotification: banner,
+      ownHand: nextOwn,
+      messages: messages,
+      bannerNotification: 'الشايب لبس في $loserName! 👴👑',
+      clearError: true,
     );
-
-    _scheduleBotTurnIfNeeded();
   }
 
   void _scheduleBotTurnIfNeeded() {
@@ -830,24 +1469,75 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     if (state.isOnlineFirebase) return;
     final pub = state.publicRound;
     if (pub == null || pub.status != 'playing') return;
-    final activeId = pub.currentPlayerId;
-    if (activeId == null || activeId == _profile.uid) return;
 
-    _botTimer = Timer(const Duration(milliseconds: 950), () {
-      if (!mounted) return;
-      final currentPub = state.publicRound;
-      if (currentPub == null ||
-          currentPub.status != 'playing' ||
-          currentPub.currentPlayerId != activeId) {
-        return;
-      }
-      final targetId = currentPub.drawTargetId;
-      if (targetId == null) return;
-      final targetCount = currentPub.handCounts[targetId] ?? 0;
-      if (targetCount <= 0) return;
-      final randomIndex = Random().nextInt(targetCount);
-      _executeLocalDraw(actorId: activeId, cardIndex: randomIndex);
-    });
+    if (pub.isInitialPairsPhase) {
+      final pendingBots = pub.playerOrder
+          .where((pid) => pid != _profile.uid && !pub.initialPairsDone.contains(pid))
+          .toList();
+      if (pendingBots.isEmpty) return;
+      final botId = pendingBots.first;
+      _botTimer = Timer(const Duration(milliseconds: 520), () {
+        if (!mounted) return;
+        final currentPub = state.publicRound;
+        if (currentPub == null || !currentPub.isInitialPairsPhase) return;
+        final hand = _localSecretHands[botId] ?? const [];
+        final pair = ShayebDartRulesEngine.findFirstPair(hand);
+        if (pair != null) {
+          _executeLocalDiscardPair(
+            actorId: botId,
+            cardIdA: pair.$1,
+            cardIdB: pair.$2,
+          );
+        } else {
+          _executeLocalConfirmInitialPairs(actorId: botId);
+        }
+      });
+      return;
+    }
+
+    if (pub.isResolvingPostDrawPair) {
+      final pendingActor = pub.pendingPairPlayerId;
+      if (pendingActor == null || pendingActor == _profile.uid) return;
+      _botTimer = Timer(const Duration(milliseconds: 700), () {
+        if (!mounted) return;
+        final currentPub = state.publicRound;
+        if (currentPub == null ||
+            !currentPub.isResolvingPostDrawPair ||
+            currentPub.pendingPairPlayerId != pendingActor) {
+          return;
+        }
+        final hand = _localSecretHands[pendingActor] ?? const [];
+        final pair = ShayebDartRulesEngine.findFirstPair(hand);
+        if (pair != null) {
+          _executeLocalDiscardPair(
+            actorId: pendingActor,
+            cardIdA: pair.$1,
+            cardIdB: pair.$2,
+          );
+        }
+      });
+      return;
+    }
+
+    if (pub.isWaitingForDraw) {
+      final activeId = pub.currentPlayerId;
+      if (activeId == null || activeId == _profile.uid) return;
+      _botTimer = Timer(const Duration(milliseconds: 850), () {
+        if (!mounted) return;
+        final currentPub = state.publicRound;
+        if (currentPub == null ||
+            !currentPub.isWaitingForDraw ||
+            currentPub.currentPlayerId != activeId) {
+          return;
+        }
+        final targetId = currentPub.drawTargetId;
+        if (targetId == null) return;
+        final targetCount = currentPub.handCounts[targetId] ?? 0;
+        if (targetCount <= 0) return;
+        final randomIndex = Random().nextInt(targetCount);
+        _executeLocalDraw(actorId: activeId, cardIndex: randomIndex);
+      });
+    }
   }
 
   /// Safe local sorting or shuffling of the player's own visual hand display.
@@ -860,7 +1550,7 @@ class ActiveGameSessionController extends StateNotifier<ActiveGameSessionState> 
     } else {
       hand.shuffle();
     }
-    _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap);
+    unawaited(_ref.read(soundServiceProvider).trigger(ShayebSoundEvent.buttonTap));
     state = state.copyWith(ownHand: hand);
   }
 

@@ -162,5 +162,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(done, isTrue);
     });
+
+    testWidgets('Wide 1280x800 Figma table renders opponent ring and tip bar without overflow',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: ElShayebOnlineApp(skipOnboarding: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final quickPracticeFinder = find.textContaining('قعدة سريعة على القهوة');
+      await tester.ensureVisible(quickPracticeFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(quickPracticeFinder);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ArEgStrings.startGameBtn));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.textContaining('الجولة 1'), findsOneWidget);
+      expect(find.textContaining('اللعبة المصرية الأصلية'), findsOneWidget);
+      expect(find.textContaining('كوّن أزواج من نفس الرقم'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

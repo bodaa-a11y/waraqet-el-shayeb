@@ -636,4 +636,202 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
     assert.equal(expired.rows[0].val.length, 1);
     assert.equal(expired.rows[0].val[0].id, mediaId);
   });
+
+  test("10. Migration 8: Full 2-player online manual-pair round via rpc_commit_round & RLS hand isolation", async () => {
+    const engine = await import("../functions/_shared/engine/index.ts");
+    const createRes = await db.query(`select public.rpc_create_room($1) as val`, [
+      JSON.stringify({
+        uid: userA,
+        nickname: "المعلم أ",
+        avatarId: "avatar_1",
+        code: "ONL2P8",
+        title: "قعدة أونلاين كاملة",
+        maxPlayers: 2,
+        totalRounds: 1,
+        challengeMode: "every_round",
+        visibility: "private",
+      }),
+    ]);
+    const roomId = createRes.rows[0].val.roomId;
+
+    await db.query(`select public.rpc_join_room($1)`, [
+      JSON.stringify({ uid: userB, code: "ONL2P8", nickname: "اللاعب ب", avatarId: "avatar_2" }),
+    ]);
+    await db.query(`select public.rpc_set_ready($1)`, [
+      JSON.stringify({ uid: userB, roomId, ready: true }),
+    ]);
+
+    let s = 424242;
+    const rand = (max) => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s % max;
+    };
+
+    const playerOrder = [userA, userB];
+    let round = engine.makeRound(playerOrder, {
+      roundNumber: 1,
+      direction: "clockwise",
+      turnTimerSeconds: 45,
+      rand,
+    });
+    assert.equal(round.phase, "RESOLVING_INITIAL_PAIRS");
+
+    const commitAction = async ({ uid, actionType, actionId, expectedVersion, nextRound, prevDiscardLen }) => {
+      const pub = engine.publicView(nextRound);
+      const newCards = nextRound.discarded.slice(prevDiscardLen);
+      const newDiscards = [];
+      for (let i = 0; i < newCards.length; i += 2) {
+        newDiscards.push({
+          turnNumber: nextRound.turnNumber,
+          userId: uid,
+          cards: [newCards[i], newCards[i + 1]],
+        });
+      }
+      const completion =
+        nextRound.status === "finished" && nextRound.loserId
+          ? {
+              loserId: nextRound.loserId,
+              winnerId: nextRound.finishOrder[0] || null,
+              finishOrder: nextRound.finishOrder,
+              points: engine.roundPoints(nextRound.finishOrder),
+            }
+          : null;
+      const res = await db.query(`select public.rpc_commit_round($1) as val`, [
+        JSON.stringify({
+          uid,
+          roomId,
+          actionType,
+          actionId,
+          playerOrder: actionType === "start_game" ? playerOrder : null,
+          expectedRoundVersion: expectedVersion,
+          round: {
+            roundId: nextRound.id,
+            roundNumber: 1,
+            version: nextRound.version,
+            status: nextRound.status,
+            publicState: pub,
+            secretState: nextRound,
+            hands: nextRound.hands,
+          },
+          newDiscards,
+          messages: [],
+          completion,
+          result: { applied: true, alreadyApplied: false, version: nextRound.version, phase: nextRound.phase },
+        }),
+      ]);
+      return res.rows[0].val;
+    };
+
+    await commitAction({
+      uid: userA,
+      actionType: "start_game",
+      actionId: "onl_start_1",
+      expectedVersion: null,
+      nextRound: round,
+      prevDiscardLen: 0,
+    });
+
+    // Verify RLS: userA can only see their own private hand, never userB's hand
+    await db.exec(`set role authenticated; set "request.jwt.claim.sub" = '${userA}';`);
+    try {
+      const visibleHands = await db.query(
+        `select user_id, jsonb_array_length(cards) as cnt from public.player_hands where room_id = $1`,
+        [roomId],
+      );
+      assert.equal(visibleHands.rows.length, 1);
+      assert.equal(visibleHands.rows[0].user_id, userA);
+      assert.equal(Number(visibleHands.rows[0].cnt), round.hands[userA].length);
+    } finally {
+      await db.exec(`reset role; reset "request.jwt.claim.sub";`);
+    }
+
+    let step = 0;
+    let verifiedIdempotency = false;
+    for (const pid of playerOrder) {
+      while (engine.hasResolvablePair(round.hands[pid])) {
+        const pair = engine.findFirstPairCardIds(round.hands[pid]);
+        const prevVer = round.version;
+        const prevLen = round.discarded.length;
+        round = engine.discardPair(round, { actorId: pid, cardIds: pair, expectedVersion: prevVer });
+        const actId = `onl_dp_${step++}`;
+        const commitVal = await commitAction({
+          uid: pid,
+          actionType: "discard_pair",
+          actionId: actId,
+          expectedVersion: prevVer,
+          nextRound: round,
+          prevDiscardLen: prevLen,
+        });
+        assert.equal(commitVal.applied, true);
+        if (!verifiedIdempotency) {
+          const dupVal = await commitAction({
+            uid: pid,
+            actionType: "discard_pair",
+            actionId: actId,
+            expectedVersion: prevVer,
+            nextRound: round,
+            prevDiscardLen: prevLen,
+          });
+          assert.equal(dupVal.alreadyApplied, true);
+          assert.equal(dupVal.applied, false);
+          verifiedIdempotency = true;
+        }
+      }
+      const prevVer = round.version;
+      const prevLen = round.discarded.length;
+      round = engine.confirmInitialPairs(round, { actorId: pid, expectedVersion: prevVer });
+      await commitAction({
+        uid: pid,
+        actionType: "confirm_initial_pairs",
+        actionId: `onl_confirm_${step++}`,
+        expectedVersion: prevVer,
+        nextRound: round,
+        prevDiscardLen: prevLen,
+      });
+    }
+
+    assert.ok(verifiedIdempotency, "at least one manual initial pair must have tested idempotency");
+    let guard = 0;
+    while (round.status === "playing" && guard++ < 1000) {
+      if (round.phase === "RESOLVING_PAIRS" && round.pendingPairPlayerId) {
+        const pid = round.pendingPairPlayerId;
+        const pair = engine.findFirstPairCardIds(round.hands[pid]);
+        const prevVer = round.version;
+        const prevLen = round.discarded.length;
+        round = engine.discardPair(round, { actorId: pid, cardIds: pair, expectedVersion: prevVer });
+        await commitAction({
+          uid: pid,
+          actionType: "discard_pair",
+          actionId: `onl_post_${step++}`,
+          expectedVersion: prevVer,
+          nextRound: round,
+          prevDiscardLen: prevLen,
+        });
+      } else {
+        const actor = round.currentPlayerId;
+        const target = engine.publicView(round).drawTargetId;
+        const cardIndex = rand(round.hands[target].length);
+        const prevVer = round.version;
+        const prevLen = round.discarded.length;
+        round = engine.drawCard(round, { actorId: actor, cardIndex, expectedVersion: prevVer });
+        await commitAction({
+          uid: actor,
+          actionType: "draw_card",
+          actionId: `onl_draw_${step++}`,
+          expectedVersion: prevVer,
+          nextRound: round,
+          prevDiscardLen: prevLen,
+        });
+      }
+    }
+
+    assert.equal(round.status, "finished");
+    assert.ok(round.loserId === userA || round.loserId === userB);
+    const gsFinal = await db.query(
+      `select status, (public_state->>'phase') as phase from public.game_states where room_id = $1`,
+      [roomId],
+    );
+    assert.equal(gsFinal.rows[0].status, "finished");
+    assert.equal(gsFinal.rows[0].phase, "ROUND_COMPLETED");
+  });
 });

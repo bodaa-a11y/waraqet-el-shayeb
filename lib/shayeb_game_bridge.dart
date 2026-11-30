@@ -178,21 +178,50 @@ class ShayebGameBridge {
   Future<void> startMatch(String roomId) => startGame(roomId);
 
   // ---------------------------------------------------------------------------
-  // 7. drawCard & claimTurnTimeout
+  // 7. drawCard, discardPair, confirmInitialPairs & claimTurnTimeout
   // ---------------------------------------------------------------------------
+  String _buildActionId() {
+    final suffix = uid.length >= 6 ? uid.substring(0, 6) : uid;
+    return '${DateTime.now().microsecondsSinceEpoch}_$suffix';
+  }
+
   Future<Map<String, dynamic>> drawCard({
     required String roomId,
     required int cardIndex,
     required int expectedVersion,
     String? actionId,
   }) async {
-    final requestId =
-        actionId ?? '${DateTime.now().microsecondsSinceEpoch}_${uid.substring(0, 6)}';
     return await _invokeGame('drawCard', {
       'roomId': roomId,
       'cardIndex': cardIndex,
       'expectedVersion': expectedVersion,
-      'actionId': requestId,
+      'actionId': actionId ?? _buildActionId(),
+    });
+  }
+
+  Future<Map<String, dynamic>> discardPair({
+    required String roomId,
+    required List<String> cardIds,
+    required int expectedVersion,
+    String? actionId,
+  }) async {
+    return await _invokeGame('discardPair', {
+      'roomId': roomId,
+      'cardIds': cardIds,
+      'expectedVersion': expectedVersion,
+      'actionId': actionId ?? _buildActionId(),
+    });
+  }
+
+  Future<Map<String, dynamic>> confirmInitialPairs({
+    required String roomId,
+    required int expectedVersion,
+    String? actionId,
+  }) async {
+    return await _invokeGame('confirmInitialPairs', {
+      'roomId': roomId,
+      'expectedVersion': expectedVersion,
+      'actionId': actionId ?? _buildActionId(),
     });
   }
 

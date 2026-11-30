@@ -4,7 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// All 15 gameplay sound events for El Shayeb Online (الشايب أونلاين).
+/// All gameplay sound events for ورقة الشايب.
 enum ShayebSoundEvent {
   buttonTap,
   cardShuffle,
@@ -24,15 +24,19 @@ enum ShayebSoundEvent {
   matchCompleted,
 }
 
-/// Centralized audio & haptics manager using bundled, license-free synthesized WAV assets.
-/// Supports volume control (0.0–1.0), dual-channel overlap for stingers, mute toggle,
-/// and safe fallback on Flutter Web or headless test environments.
+/// Centralized soft-acoustic audio & gentle haptics manager.
+/// - Safe quiet default volume (`0.12`).
+/// - Single-player channel + 110ms cooldown prevents overlapping noise.
+/// - Silences card selection taps and excessive stingers so gameplay stays calm.
 class ShayebSoundService {
   ShayebSoundService({
     this.soundEnabled = true,
     this.hapticsEnabled = true,
-    double volume = 0.78,
+    double volume = defaultVolume,
   }) : _volume = volume.clamp(0.0, 1.0);
+
+  static const double defaultVolume = 0.12;
+  static const Duration _overlapCooldown = Duration(milliseconds: 110);
 
   bool soundEnabled;
   bool hapticsEnabled;
@@ -43,8 +47,8 @@ class ShayebSoundService {
     _volume = value.clamp(0.0, 1.0);
   }
 
-  AudioPlayer? _primaryPlayer;
-  AudioPlayer? _stingerPlayer;
+  AudioPlayer? _player;
+  DateTime? _lastPlayedAt;
 
   bool get _isWidgetTest =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
@@ -68,15 +72,19 @@ class ShayebSoundService {
     ShayebSoundEvent.matchCompleted: 'match_completed.wav',
   };
 
-  static const Set<ShayebSoundEvent> _stingerEvents = {
-    ShayebSoundEvent.pairMatched,
+  /// Events intentionally muted to eliminate loud/repetitive distraction.
+  static const Set<ShayebSoundEvent> _quietMutedEvents = {
+    ShayebSoundEvent.cardSelect,
     ShayebSoundEvent.kingSuspense,
-    ShayebSoundEvent.kingReveal,
-    ShayebSoundEvent.roundLost,
+    ShayebSoundEvent.opponentEscaped,
     ShayebSoundEvent.challengeReveal,
-    ShayebSoundEvent.matchVictory,
     ShayebSoundEvent.matchCompleted,
+    ShayebSoundEvent.roomJoined,
   };
+
+  /// Returns true when the event produces acoustic playback (non-muted).
+  static bool isEventAudible(ShayebSoundEvent event) =>
+      !_quietMutedEvents.contains(event);
 
   Future<void> trigger(ShayebSoundEvent event) {
     unawaited(_playInternal(event));
@@ -87,27 +95,26 @@ class ShayebSoundService {
     if (hapticsEnabled) {
       await _triggerHaptic(event);
     }
-    if (!soundEnabled || _volume <= 0.01 || _isWidgetTest) return;
+    if (!soundEnabled || _volume <= 0.005 || _isWidgetTest) return;
+    if (_quietMutedEvents.contains(event)) return;
 
-    final file = soundAssetFiles[event];
-    if (file == null) {
-      try {
-        await SystemSound.play(SystemSoundType.click);
-      } catch (_) {}
+    final now = DateTime.now();
+    if (_lastPlayedAt != null && now.difference(_lastPlayedAt!) < _overlapCooldown) {
       return;
     }
+    _lastPlayedAt = now;
 
-    final isStinger = _stingerEvents.contains(event);
-    final targetPlayer = isStinger
-        ? (_stingerPlayer ??= AudioPlayer())
-        : (_primaryPlayer ??= AudioPlayer());
+    final file = soundAssetFiles[event];
+    if (file == null) return;
+
+    final player = (_player ??= AudioPlayer());
     try {
-      await targetPlayer.stop().timeout(const Duration(milliseconds: 250));
-      await targetPlayer
+      await player.stop().timeout(const Duration(milliseconds: 250));
+      await player
           .play(AssetSource('sounds/$file'), volume: _volume)
           .timeout(const Duration(milliseconds: 250));
     } catch (_) {
-      // Browser autoplay restrictions or headless test runner: fail silently.
+      // Headless / autoplay restricted environment: fail silently.
     }
   }
 
@@ -115,28 +122,25 @@ class ShayebSoundService {
     try {
       switch (event) {
         case ShayebSoundEvent.buttonTap:
-        case ShayebSoundEvent.cardDeal:
         case ShayebSoundEvent.cardSelect:
+        case ShayebSoundEvent.cardDeal:
         case ShayebSoundEvent.cardFlip:
           await HapticFeedback.selectionClick();
           break;
         case ShayebSoundEvent.cardDraw:
         case ShayebSoundEvent.pairMatched:
         case ShayebSoundEvent.yourTurn:
-        case ShayebSoundEvent.roomJoined:
+        case ShayebSoundEvent.kingReveal:
+        case ShayebSoundEvent.roundLost:
+        case ShayebSoundEvent.matchVictory:
           await HapticFeedback.lightImpact();
           break;
         case ShayebSoundEvent.opponentEscaped:
         case ShayebSoundEvent.challengeReveal:
         case ShayebSoundEvent.kingSuspense:
-          await HapticFeedback.mediumImpact();
-          break;
-        case ShayebSoundEvent.kingReveal:
-        case ShayebSoundEvent.roundLost:
-        case ShayebSoundEvent.matchVictory:
+        case ShayebSoundEvent.roomJoined:
         case ShayebSoundEvent.matchCompleted:
         case ShayebSoundEvent.cardShuffle:
-          await HapticFeedback.heavyImpact();
           break;
       }
     } catch (_) {}
@@ -144,8 +148,7 @@ class ShayebSoundService {
 
   Future<void> dispose() async {
     try {
-      await _primaryPlayer?.dispose();
-      await _stingerPlayer?.dispose();
+      await _player?.dispose();
     } catch (_) {}
   }
 }
