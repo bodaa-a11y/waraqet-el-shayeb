@@ -257,7 +257,7 @@ class _ChallengeV2PanelState extends State<ChallengeV2Panel> {
               captureSupported &&
               (revealed || voting || complete))
             _ChallengeRecording(
-                key: ValueKey('challenge-reveal-${offer.revision}'),
+                key: ValueKey('challenge-recording-${offer.revision}'),
                 round: offer.round),
         ],
       ),
