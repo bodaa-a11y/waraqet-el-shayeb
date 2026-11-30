@@ -321,8 +321,9 @@ class _ChallengeRecordingState extends State<_ChallengeRecording> {
         if (mounted) {
           setState(() {
             _recording = false;
-            if (path != null)
+            if (path != null) {
               _replaceCapture(XFile(path, mimeType: 'audio/mp4'));
+            }
           });
         } else if (path != null) {
           await _deleteCapture(XFile(path));
