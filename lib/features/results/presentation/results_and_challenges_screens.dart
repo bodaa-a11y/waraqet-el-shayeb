@@ -125,20 +125,6 @@ class _ResultsAndChallengeScreenState
                         isLocalPlayerLoser: loserId == profile.uid,
                       ),
 
-                      // 4-Stage Cinematic King of Hearts (K♥) Reveal Banner (Section 8)
-                      CinematicKingRevealBanner(
-                        key: ValueKey('king_cinematic_${room.roundNumber}'),
-                        loserUid: loserId ?? '',
-                        loserNickname: loserName,
-                        loserAvatarId: loserAvatar,
-                        isLocalPlayerLoser: loserId == profile.uid,
-                        firstFinisherNickname: finishOrder.isNotEmpty
-                            ? room.nicknameOf(finishOrder.first)
-                            : null,
-                        quality: quality,
-                      ),
-                      const SizedBox(height: 16),
-
                       if (offer != null) ...[
                         ChallengeV2Panel(
                           key: ValueKey(
@@ -164,6 +150,20 @@ class _ResultsAndChallengeScreenState
                         ),
                         const SizedBox(height: 16),
                       ],
+
+                      // 4-Stage Cinematic King of Hearts (K♥) Reveal Banner (Section 8)
+                      CinematicKingRevealBanner(
+                        key: ValueKey('king_cinematic_${room.roundNumber}'),
+                        loserUid: loserId ?? '',
+                        loserNickname: loserName,
+                        loserAvatarId: loserAvatar,
+                        isLocalPlayerLoser: loserId == profile.uid,
+                        firstFinisherNickname: finishOrder.isNotEmpty
+                            ? room.nicknameOf(finishOrder.first)
+                            : null,
+                        quality: quality,
+                      ),
+                      const SizedBox(height: 16),
 
                       // Existing rooms keep their assigned challenge.
                       if (challenge != null) ...[
