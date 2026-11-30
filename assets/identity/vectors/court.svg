@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 120">
+  <defs><linearGradient id="cloak" x2="1" y2="1"><stop stop-color="#b88362"/><stop offset="1" stop-color="#572536"/></linearGradient></defs>
+  <path d="m52 4 43 42v35l-43 34L9 81V46Z" fill="#d3a782" opacity=".35"/>
+  <path d="m52 12 36 35v32l-36 27-36-27V47Z" fill="none" stroke="#a67356"/>
+  <path d="M15 100q1-20 25-24l12 9 13-9q21 4 24 24l-37 14Z" fill="url(#cloak)" stroke="#552a34" stroke-width="2"/>
+  <path d="m27 100 12-15 13 21 13-21 12 15" fill="none" stroke="#edc49b" stroke-width="2"/>
+  <path d="M29 50q0-23 23-25 23 2 23 25l-1 28-16 5H41l-12-5Z" fill="#482730"/>
+  <path d="M36 49q10 1 18-10 6 9 14 10v14q-4 15-16 19-12-4-16-19Z" fill="#dfad88" stroke="#78483e" stroke-width="1.3"/>
+  <path d="M42 54q3-2 7 0m6 0q4-2 7 0m-15 15q5 4 10 0" fill="none" stroke="#593237" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="m29 42-3-22 15 7 11-15 11 15 15-7-3 22q-23-9-46 0Z" fill="#9f6047" stroke="#623138" stroke-width="1.5"/>
+  <path d="M31 36q21-7 42 0M46 30l6-7 6 7-6 5Z" fill="none" stroke="#efd1a1" stroke-width="2"/>
+  <circle cx="35" cy="70" r="3" fill="#ca8f61"/><circle cx="69" cy="70" r="3" fill="#ca8f61"/>
+</svg>

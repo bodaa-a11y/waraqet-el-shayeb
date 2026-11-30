@@ -57,15 +57,16 @@ class _CardPairAnimationState extends State<CardPairAnimation>
   @override
   Widget build(BuildContext context) {
     final label = widget.pairsCount > 1
-        ? 'عاش يا معلم! نزلت جوزين! ✨'
-        : 'عاش يا معلم! نزلت جوز! 🎯';
+        ? 'عاش يا معلم! نزلت جوزين! '
+        : 'عاش يا معلم! نزلت جوز! ';
 
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
           final t = _controller.value;
-          final converge = Curves.easeOutBack.transform((t / 0.55).clamp(0.0, 1.0));
+          final converge =
+              Curves.easeOutBack.transform((t / 0.55).clamp(0.0, 1.0));
           final settle = t > 0.55
               ? Curves.easeInOut.transform(((t - 0.55) / 0.45).clamp(0.0, 1.0))
               : 0.0;
@@ -81,7 +82,9 @@ class _CardPairAnimationState extends State<CardPairAnimation>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  if (!widget.quality.skipHeavyParticles && t > 0.25 && t < 0.85)
+                  if (!widget.quality.skipHeavyParticles &&
+                      t > 0.25 &&
+                      t < 0.85)
                     CustomPaint(
                       size: const Size(180, 120),
                       painter: _GoldSparkleBurstPainter(

@@ -6,7 +6,7 @@ import 'player_reaction_animation.dart';
 
 /// Cinematic Match Victory Sequence (Section 13):
 /// Displays gold light rays, confetti particles, enlarged winning avatar,
-/// and the Egyptian Arabic celebration: "مبروك يا أسطورة! 👑"
+/// and the Egyptian Arabic celebration: "مبروك يا أسطورة!"
 class CinematicVictoryBanner extends StatefulWidget {
   const CinematicVictoryBanner({
     super.key,
@@ -65,7 +65,7 @@ class _CinematicVictoryBannerState extends State<CinematicVictoryBanner>
                 end: Alignment.bottomRight,
                 colors: [
                   Color(0xFF3E2B12),
-                  Color(0xFF1F493A),
+                  Color(0xFF4c2839),
                   Color(0xFF2E2010),
                 ],
               ),
@@ -99,7 +99,7 @@ class _CinematicVictoryBannerState extends State<CinematicVictoryBanner>
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'مبروك يا أسطورة! 👑',
+                      'مبروك يا أسطورة!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 23,

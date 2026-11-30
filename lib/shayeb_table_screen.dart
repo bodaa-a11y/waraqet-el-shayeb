@@ -30,7 +30,7 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
-                  'ط§ظ„ط³ط­ط¨ط© ظ…ط§ ط¸ط¨ط·طھط´. ط¬ط±ظ‘ط¨ طھط§ظ†ظٹ.\n$error')),
+                  'ط§ظ„ط³ط­ط¨ط ظ…ط§ ط¸ط¨ط·طھط´. ط¬ط±ظ‘ط¨ طھط§ظ†ظٹ.\n$error')),
         );
       }
     } finally {
@@ -46,7 +46,7 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
         backgroundColor: const Color(0xFF092B25),
         appBar: AppBar(
           title: const Text('ط§ظ„ط´ط§ظٹط¨ ط£ظˆظ†ظ„ط§ظٹظ†'),
-          backgroundColor: const Color(0xFF123B32),
+          backgroundColor: const Color(0xFF4c2839),
           foregroundColor: const Color(0xFFF5E9D1),
         ),
         body: StreamBuilder<ShayebDocSnapshot<Map<String, dynamic>>>(
@@ -54,10 +54,10 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
           builder: (context, roomSnap) {
             if (roomSnap.hasError) {
               return _notice(
-                  'ظ…ط´ ظ‚ط§ط¯ط±ظٹظ† ظ†ط¬ظٹط¨ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ‚ط¹ط¯ط©');
+                  'ظ…ط´ ظ‚ط§ط¯ط±ظٹظ† ظ†ط¬ظٹط¨ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ‚ط¹ط¯ط');
             }
             if (!roomSnap.hasData || !roomSnap.data!.exists) {
-              return _notice('ط¨ظ†ط¬ظ‡ط² ط§ظ„ظ‚ط¹ط¯ط©...');
+              return _notice('ط¨ظ†ط¬ظ‡ط² ط§ظ„ظ‚ط¹ط¯ط...');
             }
             final room = roomSnap.data!.data() ?? {};
             final players = (room['players'] as List<dynamic>? ?? [])
@@ -74,11 +74,10 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
               stream: api.watchPublicRound(widget.roomId),
               builder: (context, publicSnap) {
                 if (publicSnap.hasError) {
-                  return _notice(
-                      'ظپظٹ ظ…ط´ظƒظ„ط© ظپظٹ ظ…ط²ط§ظ…ظ†ط© ط§ظ„ط¯ظˆط±');
+                  return _notice('ظپظٹ ظ…ط´ظƒظ„ط ظپظٹ ظ…ط²ط§ظ…ظ†ط ط§ظ„ط¯ظˆط±');
                 }
                 if (!publicSnap.hasData || !publicSnap.data!.exists) {
-                  return _notice('ظ…ط³طھظ†ظٹظٹظ† ط¨ط¯ط§ظٹط© ط§ظ„ظ„ط¹ط¨ط©');
+                  return _notice('ظ…ط³طھظ†ظٹظٹظ† ط¨ط¯ط§ظٹط ط§ظ„ظ„ط¹ط¨ط');
                 }
                 final game = publicSnap.data!.data() ?? {};
                 final counts =
@@ -97,7 +96,7 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                     children: [
                       const SizedBox(height: 10),
                       Text(
-                        'ط§ظ„ط¬ظˆظ„ط© $roundNumber ظ…ظ† ${room['totalRounds'] ?? 5}',
+                        'ط§ظ„ط¬ظˆظ„ط $roundNumber ظ…ظ† ${room['totalRounds'] ?? 5}',
                         style: const TextStyle(
                           color: Color(0xFFD5AA59),
                           fontSize: 18,
@@ -126,7 +125,7 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                             padding: const EdgeInsets.all(18),
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF123B32),
+                              color: const Color(0xFF4c2839),
                               border: Border.all(
                                 color: const Color(0xFFD5AA59),
                                 width: 3,
@@ -150,7 +149,7 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                   finished
                                       ? 'ط§ظ„ط´ط§ظٹط¨ ظ„ط¨ط³ ظپظٹ ${names[game['loserId']] ?? 'ظ„ط§ط¹ط¨'}!'
                                       : myTurn
-                                          ? 'ط¯ظˆط±ظƒ ظٹط§ ظ…ط¹ظ„ظ…! ط§ط³ط­ط¨ ظˆط±ظ‚ط©'
+                                          ? 'ط¯ظˆط±ظƒ ظٹط§ ظ…ط¹ظ„ظ…! ط§ط³ط­ط¨ ظˆط±ظ‚ط'
                                           : 'ط§ط³طھظ†ظ‰ ط¯ظˆط±ظƒ',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
@@ -248,10 +247,10 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                     final card = cards[i];
                                     final suit = card['suit']?.toString() ?? '';
                                     final symbol = {
-                                          'hearts': 'â™¥',
-                                          'diamonds': 'â™¦',
-                                          'clubs': 'â™£',
-                                          'spades': 'â™ ',
+                                          'hearts': 'â¥',
+                                          'diamonds': 'â¦',
+                                          'clubs': 'â£',
+                                          'spades': 'â ',
                                         }[suit] ??
                                         '?';
                                     final isRed =
@@ -316,11 +315,11 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
   Widget _playerChip(String name, Object count, bool active) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFD5AA59) : const Color(0xFF23453B),
+          color: active ? const Color(0xFFD5AA59) : const Color(0xFF4c2839),
           borderRadius: BorderRadius.circular(22),
         ),
         child: Text(
-          '$name â€¢ $count ظˆط±ظ‚ط©',
+          '$name â€¢ $count ظˆط±ظ‚ط',
           style: TextStyle(
             color: active ? Colors.black : const Color(0xFFF5E9D1),
             fontWeight: FontWeight.w600,

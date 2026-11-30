@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/shayeb_theme.dart';
+import '../../../theme/cafe_style.dart';
 import '../../game/application/game_controller.dart';
 
 class RoomConnectionView extends StatelessWidget {
@@ -40,8 +41,7 @@ class RoomConnectionView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    Icon(connected ? Icons.wifi : Icons.wifi_off,
-                        size: 17, color: ShayebColors.softGold),
+                    const CafeImage(CafeArt.link, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                         child:

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../cards/domain/playing_card.dart';
 import '../../../cards/presentation/playing_card_widget.dart';
+import '../../domain/pair_hint_service.dart';
 
 /// Responsive, accessible fanned hand supporting single-card inspection or
 /// two-card manual pair selection + smooth fly-to-center discard animation.
@@ -16,6 +17,8 @@ class AnimatedCardFan extends StatelessWidget {
     this.isMatchingPairSelected = false,
     this.discardingCardIds = const {},
     this.reducedMotion = false,
+    this.expanded = false,
+    this.showPairHints = false,
   });
 
   final List<PlayingCardModel> cards;
@@ -25,17 +28,26 @@ class AnimatedCardFan extends StatelessWidget {
   final Set<String> discardingCardIds;
   final ValueChanged<int> onCardSelected;
   final bool reducedMotion;
+  final bool expanded;
+  final bool showPairHints;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      const width = 72.0;
-      const height = 108.0;
+      final width =
+          expanded ? 84.0 : (constraints.maxWidth < 400 ? 62.0 : 68.0);
+      final height = width * 1.46;
+      final badges = {
+        if (showPairHints)
+          for (final pair in PairHintService.suggest(cards)) ...{
+            pair.firstId: pair.group,
+            pair.secondId: pair.group
+          },
+      };
       final count = cards.length;
-      final visible = constraints.maxWidth.isFinite ? constraints.maxWidth : 380.0;
-      final step = count <= 1
-          ? 0.0
-          : math.min(49.0, math.max(23.0, (visible - width - 8) / (count - 1)));
+      final visible =
+          constraints.maxWidth.isFinite ? constraints.maxWidth : 380.0;
+      final step = width + 5;
       final naturalWidth = count == 0 ? 0.0 : width + (count - 1) * step;
       final surfaceWidth = math.max(visible, naturalWidth + 12);
       final leftInset = (surfaceWidth - naturalWidth) / 2;
@@ -43,7 +55,7 @@ class AnimatedCardFan extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: SizedBox(
           width: surfaceWidth,
-          height: 132,
+          height: height + 17,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -56,6 +68,7 @@ class AnimatedCardFan extends StatelessWidget {
                   step: step,
                   width: width,
                   height: height,
+                  matchGroup: badges[cards[index].id],
                 ),
             ],
           ),
@@ -72,24 +85,24 @@ class AnimatedCardFan extends StatelessWidget {
     required double step,
     required double width,
     required double height,
+    required int? matchGroup,
   }) {
     final isSelected =
         selectedCardIds.contains(card.id) || selectedIndex == index;
     final isDiscarding = discardingCardIds.contains(card.id);
     final showCheck = isSelected && isMatchingPairSelected;
-    final curveTop = 11 +
-        (count <= 1
-            ? 0.0
-            : math.pow((index - (count - 1) / 2) / (count / 2), 2).toDouble() * 9);
+    const curveTop = 8.0;
 
     return AnimatedPositioned(
       key: ValueKey('hand_pos_${card.id}'),
-      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 240),
+      duration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 240),
       curve: isDiscarding ? Curves.easeInBack : Curves.easeOutCubic,
       left: leftInset + index * step,
       top: isDiscarding ? -78 : curveTop,
       child: AnimatedOpacity(
-        duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+        duration:
+            reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
         opacity: isDiscarding ? 0.0 : 1.0,
         child: AnimatedScale(
           duration:
@@ -100,7 +113,7 @@ class AnimatedCardFan extends StatelessWidget {
             tween: Tween<double>(begin: reducedMotion ? 1.0 : 0.0, end: 1.0),
             duration: reducedMotion
                 ? Duration.zero
-                : const Duration(milliseconds: 340),
+                : const Duration(milliseconds: 210),
             curve: Curves.easeOutBack,
             builder: (context, progress, child) => Transform.translate(
               offset: Offset(0, (1 - progress) * 25),
@@ -120,6 +133,8 @@ class AnimatedCardFan extends StatelessWidget {
                 height: height,
                 isSelected: isSelected,
                 showMatchCheckmark: showCheck,
+                matchGroup: matchGroup,
+                reducedMotion: reducedMotion,
                 onTap: isDiscarding ? null : () => onCardSelected(index),
               ),
             ),
@@ -151,11 +166,10 @@ class AnimatedTargetFan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      const width = 64.0;
-      final visible = constraints.maxWidth.isFinite ? constraints.maxWidth : 350.0;
-      final step = count <= 1
-          ? 0.0
-          : math.min(48.0, math.max(27.0, (visible - width - 8) / (count - 1)));
+      const width = 49.0;
+      final visible =
+          constraints.maxWidth.isFinite ? constraints.maxWidth : 350.0;
+      const step = width + 5;
       final naturalWidth = count == 0 ? 0.0 : width + (count - 1) * step;
       final surfaceWidth = math.max(visible, naturalWidth + 12);
       final inset = (surfaceWidth - naturalWidth) / 2;
@@ -163,7 +177,7 @@ class AnimatedTargetFan extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: SizedBox(
           width: surfaceWidth,
-          height: 116,
+          height: 90,
           child: Stack(children: [
             for (var i = 0; i < count; i++)
               AnimatedPositioned(
@@ -174,10 +188,11 @@ class AnimatedTargetFan extends StatelessWidget {
                 left: inset + step * i,
                 top: i == selectedIndex ? 0 : 9,
                 child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: reducedMotion ? 1.0 : 0.75, end: 1.0),
+                  tween: Tween<double>(
+                      begin: reducedMotion ? 1.0 : 0.75, end: 1.0),
                   duration: reducedMotion
                       ? Duration.zero
-                      : Duration(milliseconds: 180 + i * 24),
+                      : const Duration(milliseconds: 200),
                   builder: (context, progress, child) => Transform.scale(
                     scale: progress,
                     child: child,
@@ -185,7 +200,7 @@ class AnimatedTargetFan extends StatelessWidget {
                   child: PlayingCardWidget(
                     faceDown: true,
                     width: width,
-                    height: 94,
+                    height: 72,
                     isInteractive: !pending,
                     isSelected: i == selectedIndex,
                     onTap: pending ? null : () => onPick(i),

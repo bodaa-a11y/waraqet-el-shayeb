@@ -49,6 +49,7 @@ class ShayebSoundService {
 
   AudioPlayer? _player;
   DateTime? _lastPlayedAt;
+  bool _issuingPlayback = false;
 
   bool get _isWidgetTest =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
@@ -96,10 +97,11 @@ class ShayebSoundService {
       await _triggerHaptic(event);
     }
     if (!soundEnabled || _volume <= 0.005 || _isWidgetTest) return;
-    if (_quietMutedEvents.contains(event)) return;
+    if (_quietMutedEvents.contains(event) || _issuingPlayback) return;
 
     final now = DateTime.now();
-    if (_lastPlayedAt != null && now.difference(_lastPlayedAt!) < _overlapCooldown) {
+    if (_lastPlayedAt != null &&
+        now.difference(_lastPlayedAt!) < _overlapCooldown) {
       return;
     }
     _lastPlayedAt = now;
@@ -108,6 +110,7 @@ class ShayebSoundService {
     if (file == null) return;
 
     final player = (_player ??= AudioPlayer());
+    _issuingPlayback = true;
     try {
       await player.stop().timeout(const Duration(milliseconds: 250));
       await player
@@ -115,6 +118,8 @@ class ShayebSoundService {
           .timeout(const Duration(milliseconds: 250));
     } catch (_) {
       // Headless / autoplay restricted environment: fail silently.
+    } finally {
+      _issuingPlayback = false;
     }
   }
 

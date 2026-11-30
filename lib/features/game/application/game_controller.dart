@@ -582,7 +582,7 @@ class ActiveGameSessionController
           senderAvatar: 'system',
           type: 'system',
           text:
-              '${_profile.nickname} فتح القعدة! الشلة كلها جاهزة على الترابيزة ☕🃏',
+              '${_profile.nickname} فتح القعدة! الشلة كلها جاهزة على الترابيزة ',
         ),
       ],
     );
@@ -709,7 +709,7 @@ class ActiveGameSessionController
           senderAvatar: 'system',
           type: 'system',
           text:
-              'بدأت الجولة $roundNumber من ${room.totalRounds}! ٤٩ ورقة اتوزعوا — كل لاعب يصفّي أجوازه بإيده الأول 🃏✨',
+              'بدأت الجولة $roundNumber من ${room.totalRounds}! ٤٩ ورقة اتوزعوا — كل لاعب يصفّي أجوازه بإيده الأول ',
         ),
       ],
     );
@@ -866,7 +866,7 @@ class ActiveGameSessionController
         senderNickname: 'قهوة الشايب',
         senderAvatar: 'system',
         type: 'system',
-        text: '$actorName نزّل جوز بإيده 🎯',
+        text: '$actorName نزّل جوز بإيده ',
       ),
     );
     for (final escId in newlyFinished) {
@@ -877,7 +877,7 @@ class ActiveGameSessionController
           senderNickname: 'قهوة الشايب',
           senderAvatar: 'system',
           type: 'system',
-          text: '${room.nicknameOf(escId)} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
+          text: '${room.nicknameOf(escId)} صفّى ورقه وفلت من الشايب! ',
         ),
       );
     }
@@ -1091,7 +1091,7 @@ class ActiveGameSessionController
         senderNickname: 'قهوة الشايب',
         senderAvatar: 'system',
         type: 'system',
-        text: '${room.nicknameOf(actorId)} خلص تنزيل أجوازه ✅',
+        text: '${room.nicknameOf(actorId)} خلص تنزيل أجوازه ',
       ),
     );
 
@@ -1203,7 +1203,7 @@ class ActiveGameSessionController
         senderNickname: 'قهوة الشايب',
         senderAvatar: 'system',
         type: 'system',
-        text: 'كل اللعيبة خلصوا تنزيل! دور $firstName يبدأ السحب 🃏🔥',
+        text: 'كل اللعيبة خلصوا تنزيل! دور $firstName يبدأ السحب ',
       ),
     );
 
@@ -1348,8 +1348,7 @@ class ActiveGameSessionController
           senderNickname: 'قهوة الشايب',
           senderAvatar: 'system',
           type: 'system',
-          text:
-              '${room.nicknameOf(escapedId)} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨',
+          text: '${room.nicknameOf(escapedId)} صفّى ورقه وفلت من الشايب! ',
         ),
       );
     }
@@ -1558,7 +1557,7 @@ class ActiveGameSessionController
         senderAvatar: 'system',
         type: 'system',
         text:
-            'الشايب لبس في $loserName! 👴👑 ${assignedChallenge != null ? "والحكم عليه: «${assignedChallenge.challenge.title}»" : ""}',
+            'الشايب لبس في $loserName!  ${assignedChallenge != null ? "والحكم عليه: «${assignedChallenge.challenge.title}»" : ""}',
       ),
     );
 
@@ -1608,7 +1607,7 @@ class ActiveGameSessionController
       publicRound: nextPub,
       ownHand: nextOwn,
       messages: messages,
-      bannerNotification: 'الشايب لبس في $loserName! 👴👑',
+      bannerNotification: 'الشايب لبس في $loserName! ',
       clearError: true,
     );
   }
@@ -1805,8 +1804,8 @@ class ActiveGameSessionController
     );
 
     final msgText = action == 'complete'
-        ? '${current.loserNickname} نفّذ الحكم «${current.challenge.title}» برجولة! 👏🔥${proofText != null && proofText.trim().isNotEmpty ? "\n💬 «${proofText.trim()}»" : ""}'
-        : '${current.loserNickname} عدّى الحكم المرة دي 😅';
+        ? '${current.loserNickname} نفّذ الحكم «${current.challenge.title}» برجولة! ${proofText != null && proofText.trim().isNotEmpty ? "\n «${proofText.trim()}»" : ""}'
+        : '${current.loserNickname} عدّى الحكم المرة دي ';
 
     state = state.copyWith(
       room: _copyRoom(room, activeChallenge: updatedChallenge),

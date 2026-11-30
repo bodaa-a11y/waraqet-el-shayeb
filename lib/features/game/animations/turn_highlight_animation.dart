@@ -25,7 +25,7 @@ class CinematicTurnIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final headline =
-        isMyTurn ? '🔥 دورك يا معلم!' : '⏳ ${ArEgStrings.waitingTurn}';
+        isMyTurn ? ' دورك يا معلم!' : ' ${ArEgStrings.waitingTurn}';
     final subline = isMyTurn
         ? 'اسحب ورقة مقلوبة من $targetPlayerName'
         : '$activePlayerName بيسحب من $targetPlayerName';
@@ -92,7 +92,7 @@ class CinematicTurnIndicator extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '⏱️ $remainingSecondsث',
+                    ' $remainingSecondsث',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11.5,

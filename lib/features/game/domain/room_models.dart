@@ -190,7 +190,8 @@ class RoomStateModel {
       losses: parseIntMap(map['losses']),
       firstFinishes: parseIntMap(map['firstFinishes']),
       activeChallenge: rawChallenge is Map
-          ? ActiveChallengeModel.fromMap(Map<String, dynamic>.from(rawChallenge))
+          ? ActiveChallengeModel.fromMap(
+              Map<String, dynamic>.from(rawChallenge))
           : null,
     );
   }
@@ -286,7 +287,9 @@ class PublicRoundModel {
       version: (map['version'] as num?)?.toInt() ?? 0,
       status: statusStr,
       phase: (map['phase'] ??
-              (statusStr == 'finished' ? 'ROUND_COMPLETED' : 'WAITING_FOR_DRAW'))
+              (statusStr == 'finished'
+                  ? 'ROUND_COMPLETED'
+                  : 'WAITING_FOR_DRAW'))
           .toString(),
       loserId: map['loserId']?.toString(),
       discardCount: (map['discardCount'] as num?)?.toInt() ?? 0,
@@ -421,8 +424,9 @@ class MatchStandingRow {
       }
       final prev = rows[i - 1];
       final curr = rows[i];
-      final tied =
-          prev.pts == curr.pts && prev.lost == curr.lost && prev.firsts == curr.firsts;
+      final tied = prev.pts == curr.pts &&
+          prev.lost == curr.lost &&
+          prev.firsts == curr.firsts;
       placements.add(tied ? placements[i - 1] : i + 1);
     }
 
@@ -437,11 +441,11 @@ class MatchStandingRow {
       final isLast = idx == rows.length - 1 && rows.length > 1;
       var title = 'لعيب القعدة';
       if (placement == 1) {
-        title = 'معلم القهوة الكبير 👑';
+        title = 'معلم القهوة الكبير ';
       } else if (isLast && r.lost > 0) {
-        title = 'شايب القعدة الرسمي 👴';
+        title = 'شايب القعدة الرسمي ';
       } else if (r.firsts >= 2) {
-        title = 'ملك الفلتان ⚡';
+        title = 'ملك الفلتان ';
       }
       return MatchStandingRow(
         uid: r.uid,

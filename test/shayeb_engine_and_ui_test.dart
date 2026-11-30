@@ -146,12 +146,12 @@ void main() {
       // Verify Egyptian Arabic Home Screen
       expect(find.text(ArEgStrings.gameTitle), findsOneWidget);
       expect(
-        find.textContaining('قعدة سريعة على القهوة'),
+        find.textContaining('تمرّن مع الكمبيوتر'),
         findsOneWidget,
       );
 
       // Tap Instant Café Room to enter the 4-player Lobby
-      final quickPracticeFinder = find.textContaining('قعدة سريعة على القهوة');
+      final quickPracticeFinder = find.textContaining('تمرّن مع الكمبيوتر');
       await tester.ensureVisible(quickPracticeFinder);
       await tester.pumpAndSettle();
       await tester.tap(quickPracticeFinder);
@@ -199,7 +199,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final quickPracticeFinder = find.textContaining('قعدة سريعة على القهوة');
+      final quickPracticeFinder = find.textContaining('تمرّن مع الكمبيوتر');
       await tester.ensureVisible(quickPracticeFinder);
       await tester.pumpAndSettle();
       await tester.tap(quickPracticeFinder);
@@ -210,7 +210,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.textContaining('الجولة 1'), findsOneWidget);
-      expect(find.textContaining('اللعبة المصرية الأصلية'), findsOneWidget);
+      expect(find.byTooltip('ترتيب الورق'), findsOneWidget);
       expect(find.textContaining('كوّن أزواج من نفس الرقم'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

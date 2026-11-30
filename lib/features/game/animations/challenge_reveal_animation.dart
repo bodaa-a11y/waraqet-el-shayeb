@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import '../../../theme/shayeb_theme.dart';
 import '../domain/room_models.dart';
 import 'card_flip_animation.dart';
@@ -40,7 +41,7 @@ class ChallengeRevealAnimation extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('⚖️📜', style: TextStyle(fontSize: 38)),
+              CafeImage(CafeArt.trophy, size: 48),
               SizedBox(height: 8),
               Text(
                 'بنفتح ظرف الحكم...',

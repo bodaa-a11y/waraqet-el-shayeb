@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/cafe_style.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -34,8 +35,8 @@ class LobbyScreen extends ConsumerWidget {
       (p) => p.uid == profile.uid,
       orElse: () => room.players.first,
     );
-    final allReady =
-        room.players.length >= 2 && room.players.every((p) => p.ready || p.uid == room.hostId);
+    final allReady = room.players.length >= 2 &&
+        room.players.every((p) => p.ready || p.uid == room.hostId);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -45,7 +46,9 @@ class LobbyScreen extends ConsumerWidget {
             tooltip: ArEgStrings.leaveRoom,
             icon: const Icon(Icons.exit_to_app_rounded),
             onPressed: () async {
-              await ref.read(activeGameSessionProvider.notifier).leaveCurrentRoom();
+              await ref
+                  .read(activeGameSessionProvider.notifier)
+                  .leaveCurrentRoom();
               onLeaveLobby();
             },
           ),
@@ -62,7 +65,8 @@ class LobbyScreen extends ConsumerWidget {
           ],
         ),
         body: Container(
-          decoration: const BoxDecoration(gradient: ShayebColors.feltTableGradient),
+          decoration:
+              const BoxDecoration(gradient: ShayebColors.feltTableGradient),
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -111,23 +115,26 @@ class LobbyScreen extends ConsumerWidget {
                               children: [
                                 OutlinedButton.icon(
                                   onPressed: () {
-                                    Clipboard.setData(ClipboardData(text: room.code));
+                                    Clipboard.setData(
+                                        ClipboardData(text: room.code));
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text(ArEgStrings.codeCopied),
                                       ),
                                     );
                                   },
-                                  icon: const Icon(Icons.copy_rounded, size: 18),
+                                  icon:
+                                      const Icon(Icons.copy_rounded, size: 18),
                                   label: const Text(ArEgStrings.copyCode),
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: () {
                                     Share.share(
-                                      'تعالى العب معايا ورقة الشايب! 👴🃏\nكود القعدة: ${room.code}',
+                                      'تعالى العب معايا ورقة الشايب! \nكود القعدة: ${room.code}',
                                     );
                                   },
-                                  icon: const Icon(Icons.share_rounded, size: 18),
+                                  icon:
+                                      const Icon(Icons.share_rounded, size: 18),
                                   label: const Text(ArEgStrings.shareRoom),
                                 ),
                               ],
@@ -162,7 +169,9 @@ class LobbyScreen extends ConsumerWidget {
                             ),
                             _settingBadge(
                               Icons.rotate_right_rounded,
-                              room.direction == 'clockwise' ? 'سحب يمين' : 'سحب شمال',
+                              room.direction == 'clockwise'
+                                  ? 'سحب يمين'
+                                  : 'سحب شمال',
                             ),
                             _settingBadge(
                               Icons.gavel_rounded,
@@ -181,7 +190,8 @@ class LobbyScreen extends ConsumerWidget {
                       Expanded(
                         child: ListView.separated(
                           itemCount: room.maxPlayers,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             if (index < room.players.length) {
                               final p = room.players[index];
@@ -230,7 +240,8 @@ class LobbyScreen extends ConsumerWidget {
                                 onPressed: allReady && !session.isActionPending
                                     ? () {
                                         ref
-                                            .read(activeGameSessionProvider.notifier)
+                                            .read(activeGameSessionProvider
+                                                .notifier)
                                             .startMatch();
                                       }
                                     : null,
@@ -290,7 +301,6 @@ class LobbyScreen extends ConsumerWidget {
     required bool isHostView,
     required bool isMe,
   }) {
-    final emoji = ArEgStrings.avatars[player.avatarId]?['emoji'] ?? '🧔🏻‍♂️';
     final isRoomHost = player.uid == room.hostId;
 
     return Container(
@@ -299,7 +309,9 @@ class LobbyScreen extends ConsumerWidget {
         color: ShayebColors.primaryDarkGreen,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: player.ready ? ShayebColors.successGreen : ShayebColors.goldenAccent,
+          color: player.ready
+              ? ShayebColors.successGreen
+              : ShayebColors.goldenAccent,
           width: isMe ? 2.2 : 1.2,
         ),
       ),
@@ -308,7 +320,7 @@ class LobbyScreen extends ConsumerWidget {
           CircleAvatar(
             radius: 22,
             backgroundColor: ShayebColors.warmWoodBrown,
-            child: Text(emoji, style: const TextStyle(fontSize: 24)),
+            child: CafeAvatar(player.avatarId, size: 36),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -335,7 +347,8 @@ class LobbyScreen extends ConsumerWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: ShayebColors.goldenAccent.withValues(alpha: 0.2),
+                          color:
+                              ShayebColors.goldenAccent.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text(
@@ -372,13 +385,16 @@ class LobbyScreen extends ConsumerWidget {
             child: Text(
               player.ready ? ArEgStrings.readyBadge : ArEgStrings.notReadyBadge,
               style: TextStyle(
-                color: player.ready ? ShayebColors.successGreen : Colors.white70,
+                color:
+                    player.ready ? ShayebColors.successGreen : Colors.white70,
                 fontWeight: FontWeight.w800,
                 fontSize: 12.5,
               ),
             ),
           ),
-          if (isHostView && !isMe && ref.read(activeGameSessionProvider).isOnlineFirebase)
+          if (isHostView &&
+              !isMe &&
+              ref.read(activeGameSessionProvider).isOnlineFirebase)
             IconButton(
               tooltip: 'استبعاد من القعدة',
               onPressed: () {

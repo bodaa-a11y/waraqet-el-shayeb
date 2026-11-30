@@ -67,6 +67,7 @@ class ElShayebOnlineApp extends ConsumerStatefulWidget {
 
 class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
   late AppRouteStage _stage;
+  bool _guidedPractice = false;
 
   @override
   void initState() {
@@ -81,6 +82,26 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
       ref.read(playerProfileProvider.notifier).loadSavedPreferences();
       ref.read(gameVisualThemeProvider.notifier).loadSavedTheme();
     });
+  }
+
+  Future<void> _startPractice({bool guided = false}) async {
+    final profile = ref.read(playerProfileProvider);
+    final room = await ref.read(activeGameSessionProvider.notifier).createRoom(
+          title: 'قعدة ${profile.nickname}',
+          maxPlayers: guided ? 2 : 4,
+          totalRounds: guided ? 1 : 5,
+          direction: 'clockwise',
+          visibility: 'private',
+          challengeMode: guided ? 'disabled' : 'every_round',
+          turnTimerSeconds: guided ? 0 : 45,
+          localPracticeMode: true,
+        );
+    if (room != null && mounted) {
+      setState(() {
+        _guidedPractice = guided;
+        _stage = AppRouteStage.activeRoom;
+      });
+    }
   }
 
   void _openChatModal(BuildContext context) {
@@ -163,6 +184,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
       final status = session.room!.status;
       if (status == 'playing') {
         return GameTableScreen(
+          guidedPractice: _guidedPractice && !session.isOnlineFirebase,
           onOpenChat: () => _openChatModal(context),
           onLeaveMatch: () => setState(() => _stage = AppRouteStage.home),
         );
@@ -206,6 +228,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
         );
       case AppRouteStage.howToPlay:
         return HowToPlayScreen(
+          onPractice: () => _startPractice(guided: true),
           onBack: () => setState(() => _stage = AppRouteStage.home),
         );
       case AppRouteStage.challengesLibrary:
@@ -227,23 +250,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
           onJoinByCode: () => setState(() => _stage = AppRouteStage.joinByCode),
           onBrowsePublicRooms: () =>
               setState(() => _stage = AppRouteStage.publicRooms),
-          onStartQuickPractice: () async {
-            final profile = ref.read(playerProfileProvider);
-            final roomId =
-                await ref.read(activeGameSessionProvider.notifier).createRoom(
-                      title: 'قعدة ${profile.nickname}',
-                      maxPlayers: 4,
-                      totalRounds: 3,
-                      direction: 'clockwise',
-                      visibility: 'private',
-                      challengeMode: 'every_round',
-                      turnTimerSeconds: 45,
-                      localPracticeMode: true,
-                    );
-            if (roomId != null && mounted) {
-              setState(() => _stage = AppRouteStage.activeRoom);
-            }
-          },
+          onStartQuickPractice: _startPractice,
           onOpenHowToPlay: () =>
               setState(() => _stage = AppRouteStage.howToPlay),
           onOpenChallenges: () =>

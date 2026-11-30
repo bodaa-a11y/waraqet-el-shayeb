@@ -1,13 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../localization/ar_eg_strings.dart';
-import '../../../theme/shayeb_theme.dart';
-import '../../cards/domain/playing_card.dart';
-import '../../cards/presentation/playing_card_widget.dart';
-import '../../game/application/game_controller.dart';
-import '../../splash/presentation/creative_splash_screen.dart';
+import 'dart:math' as math;
 
-class HomeScreen extends ConsumerWidget {
+import 'package:flutter/material.dart';
+
+import '../../cards/domain/playing_card.dart';
+import '../../cards/presentation/cafe_card_face.dart';
+import '../../../theme/cafe_style.dart';
+
+class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.onCreateRoom,
@@ -29,306 +28,139 @@ class HomeScreen extends ConsumerWidget {
   final VoidCallback onOpenSettings;
   final VoidCallback onEditProfile;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(playerProfileProvider);
-    final avatarEmoji =
-        ArEgStrings.avatars[profile.avatarId]?['emoji'] ?? '🧔🏻‍♂️';
+  void _openOnlineMenu(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Cafe.cream,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        void go(VoidCallback action) {
+          Navigator.pop(sheetContext);
+          action();
+        }
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: ShayebColors.feltTableGradient,
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ModeTile(
+                    art: CafeArt.rooms,
+                    title: 'اعمل غرفة',
+                    subtitle: 'اختار قواعد القعدة وابعث الكود',
+                    primary: true,
+                    onTap: () => go(onCreateRoom)),
+                const SizedBox(height: 8),
+                _ModeTile(
+                    art: CafeArt.friends,
+                    title: 'ادخل بكود',
+                    subtitle: 'انضم لقعدة صاحبك',
+                    onTap: () => go(onJoinByCode)),
+                const SizedBox(height: 8),
+                _ModeTile(
+                    art: CafeArt.link,
+                    title: 'القعدات المفتوحة',
+                    subtitle: 'شوف الغرف المتاحة',
+                    onTap: () => go(onBrowsePublicRooms)),
+              ],
+            ),
           ),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Cafe.cream,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+                  child: Row(
                     children: [
-                      // Header: Player badge + Sound & Settings
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: onEditProfile,
-                            borderRadius: BorderRadius.circular(30),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: ShayebColors.warmWoodBrown,
-                                borderRadius: BorderRadius.circular(30),
-                                border: Border.all(
-                                  color: ShayebColors.goldenAccent,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(avatarEmoji, style: const TextStyle(fontSize: 22)),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    profile.nickname,
-                                    style: const TextStyle(
-                                      color: ShayebColors.cream,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    Icons.edit_outlined,
-                                    size: 16,
-                                    color: ShayebColors.goldenAccent,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            tooltip: 'الصوت',
-                            onPressed: () {
-                              ref
-                                  .read(playerProfileProvider.notifier)
-                                  .updateProfile(soundEnabled: !profile.soundEnabled);
-                            },
-                            icon: Icon(
-                              profile.soundEnabled
-                                  ? Icons.volume_up_rounded
-                                  : Icons.volume_off_rounded,
-                              color: ShayebColors.goldenAccent,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: ArEgStrings.settings,
-                            onPressed: onOpenSettings,
-                            icon: const Icon(
-                              Icons.settings_rounded,
-                              color: ShayebColors.goldenAccent,
-                            ),
-                          ),
-                        ],
+                      const CafeMark(),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text('ورقة الشايب',
+                            style: Cafe.text(
+                              19,
+                              weight: FontWeight.w800,
+                            )),
                       ),
-                      const SizedBox(height: 16),
-
-                      // Brand Hero Card: Illustrated Egyptian Café Table
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          gradient: ShayebColors.woodFrameGradient,
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(color: ShayebColors.goldenAccent, width: 2.2),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black54,
-                              blurRadius: 22,
-                              offset: Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 20,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: ShayebColors.feltTableGradient,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: ShayebColors.goldenAccent.withValues(alpha: 0.7),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              const BrandLogoBadge(size: 112),
-                              const SizedBox(height: 10),
-                              const Text(
-                                ArEgStrings.gameTitle,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w900,
-                                  color: ShayebColors.goldenAccent,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black87,
-                                      blurRadius: 10,
-                                      offset: Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                ArEgStrings.gameSubtitle,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  color: ShayebColors.cream,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              // Illustrated fanned cards featuring the King of Hearts ("الشايب")
-                              SizedBox(
-                                height: 124,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Transform.translate(
-                                      offset: const Offset(56, 8),
-                                      child: Transform.rotate(
-                                        angle: 0.22,
-                                        child: const PlayingCardWidget(
-                                          faceDown: true,
-                                          width: 72,
-                                          height: 106,
-                                        ),
-                                      ),
-                                    ),
-                                    Transform.translate(
-                                      offset: const Offset(-56, 8),
-                                      child: Transform.rotate(
-                                        angle: -0.22,
-                                        child: const PlayingCardWidget(
-                                          card: PlayingCardModel(
-                                            id: '7:spades',
-                                            rank: '7',
-                                            suit: CardSuit.spades,
-                                          ),
-                                          width: 72,
-                                          height: 106,
-                                        ),
-                                      ),
-                                    ),
-                                    const PlayingCardWidget(
-                                      card: PlayingCardModel(
-                                        id: 'K:hearts',
-                                        rank: 'K',
-                                        suit: CardSuit.hearts,
-                                      ),
-                                      width: 80,
-                                      height: 116,
-                                      isSelected: true,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black26,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Text(
-                                  '٤٩ ورقة • ٢ لـ ٦ لعيبة • ٣٠ حكم مصري يموت من الضحك',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: ShayebColors.softGold,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-
-                      // Primary CTA: Create Room ("اعمل قعدة")
-                      ElevatedButton.icon(
-                        onPressed: onCreateRoom,
-                        icon: const Icon(Icons.add_circle_outline_rounded, size: 24),
-                        label: const Text(
-                          '${ArEgStrings.createRoom} (أونلاين أو مع الشلة)',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Row: Join by Code + Public Rooms
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: onJoinByCode,
-                              icon: const Icon(Icons.vpn_key_rounded),
-                              label: const Text(ArEgStrings.joinRoomByCode),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: onBrowsePublicRooms,
-                              icon: const Icon(Icons.groups_rounded),
-                              label: const Text(ArEgStrings.publicRooms),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Instant Practice / Local Demo Match button
-                      FilledButton.tonalIcon(
-                        onPressed: onStartQuickPractice,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: ShayebColors.warmWoodBrown,
-                          foregroundColor: ShayebColors.cream,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: ShayebColors.goldenAccent),
-                          ),
-                        ),
-                        icon: const Icon(Icons.bolt_rounded, color: ShayebColors.softGold),
-                        label: const Text(
-                          'قعدة سريعة على القهوة (تجربة فورية ٤ لعيبة ☕)',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Secondary Row: How to Play + 30 Challenges + Settings
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _SecondaryActionTile(
-                              icon: Icons.menu_book_rounded,
-                              label: ArEgStrings.howToPlay,
-                              onTap: onOpenHowToPlay,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _SecondaryActionTile(
-                              icon: Icons.gavel_rounded,
-                              label: ArEgStrings.challengesLibrary,
-                              onTap: onOpenChallenges,
-                            ),
-                          ),
-                        ],
+                      ArtAction(
+                        label: 'الإعدادات',
+                        art: CafeArt.settings,
+                        onTap: onOpenSettings,
                       ),
                     ],
                   ),
                 ),
-              ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                    children: [
+                      const _HomeHero(),
+                      const SizedBox(height: 21),
+                      Text('اختار القعدة',
+                          style: Cafe.text(
+                            19,
+                            weight: FontWeight.w800,
+                          )),
+                      const SizedBox(height: 10),
+                      _ModeTile(
+                        art: CafeArt.rooms,
+                        title: 'العب أونلاين',
+                        subtitle: 'اعمل غرفة أو ادخل بكود',
+                        primary: true,
+                        onTap: () => _openOnlineMenu(context),
+                      ),
+                      const SizedBox(height: 10),
+                      _ModeTile(
+                        art: CafeArt.cards,
+                        title: 'تمرّن مع الكمبيوتر',
+                        subtitle: 'اتدرّب على تنزيل الأزواج',
+                        onTap: onStartQuickPractice,
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: onOpenHowToPlay,
+                          style:
+                              TextButton.styleFrom(foregroundColor: Cafe.wine),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CafeImage(CafeArt.help, size: 25),
+                              SizedBox(width: 7),
+                              Text('اتعلّم اللعب'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _HomeNav(
+                  onOpen: (label) {
+                    switch (label) {
+                      case 'الغرف':
+                        _openOnlineMenu(context);
+                      case 'التحديات':
+                        onOpenChallenges();
+                      case 'حسابي':
+                        onEditProfile();
+                    }
+                  },
+                ),
+              ],
             ),
           ),
         ),
@@ -337,49 +169,278 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _SecondaryActionTile extends StatelessWidget {
-  const _SecondaryActionTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+class _HomeHero extends StatelessWidget {
+  const _HomeHero();
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        decoration: BoxDecoration(
-          color: ShayebColors.primaryDarkGreen,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: ShayebColors.goldenAccent.withValues(alpha: 0.6),
+    final roomy = MediaQuery.sizeOf(context).height >= 780;
+    final inset = roomy ? 41.0 : 25.0;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Cafe.deep,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFF8A5662)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 340;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _HeroInlay()),
+                ),
+              ),
+              Positioned(
+                left: compact ? 5 : 10,
+                top: 25,
+                bottom: 25,
+                width: compact ? 143 : 161,
+                child: const ExcludeSemantics(child: _HeroCards()),
+              ),
+              Padding(
+                padding:
+                    EdgeInsets.fromLTRB(compact ? 137 : 157, inset, 19, inset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('لعبة الكوتشينة المصرية',
+                        style: Cafe.text(
+                          compact ? 10 : 11,
+                          color: Cafe.copper,
+                          weight: FontWeight.w700,
+                        )),
+                    const SizedBox(height: 8),
+                    Text('ورقة\nالشايب',
+                        style: TextStyle(
+                          fontFamily: 'ArefRuqaa',
+                          color: Cafe.cream,
+                          fontWeight: FontWeight.w700,
+                          fontSize: compact ? 45 : (roomy ? 58 : 53),
+                          height: 1.02,
+                        )),
+                    const SizedBox(height: 14),
+                    Text('نزّل الأزواج وسيب\nالشايب لغيرك.',
+                        style: Cafe.text(
+                          13,
+                          color: Cafe.lightMuted,
+                          height: 1.55,
+                        )),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HeroCards extends StatelessWidget {
+  const _HeroCards();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: FittedBox(
+          child: SizedBox(
+            width: 155,
+            height: 174,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  left: 10,
+                  top: 18,
+                  child: Transform.rotate(
+                    angle: -math.pi / 9,
+                    child: const SizedBox(
+                      width: 83,
+                      height: 122,
+                      child: CafeImage(CafeArt.cardBack),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 52,
+                  top: 16,
+                  child: Transform.rotate(
+                    angle: math.pi / 13,
+                    child: const CafeCardFace(
+                      width: 88,
+                      card: PlayingCardModel(
+                          id: 'K:hearts', rank: 'K', suit: CardSuit.hearts),
+                      elevation: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: ShayebColors.goldenAccent, size: 20),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: ShayebColors.cream,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
+      );
+}
+
+class _HeroInlay extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frame = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(8),
+      const Radius.circular(18),
+    );
+    final stroke = Paint()
+      ..color = const Color(0xFF9A6568)
+      ..strokeWidth = 0.8
+      ..style = PaintingStyle.stroke;
+    canvas.drawRRect(frame, stroke);
+    final center = Offset(size.width * .25, size.height * .52);
+    for (final radius in [54.0, 76.0, 98.0]) {
+      canvas.drawCircle(
+          center, radius, stroke..color = const Color(0xFF714657));
+    }
+    for (final point in [const Offset(21, 24), Offset(21, size.height - 25)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(point.dx, point.dy - 4)
+          ..lineTo(point.dx + 4, point.dy)
+          ..lineTo(point.dx, point.dy + 4)
+          ..lineTo(point.dx - 4, point.dy)
+          ..close(),
+        Paint()..color = Cafe.copper,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeroInlay oldDelegate) => false;
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.art,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final CafeArt art;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: primary ? Cafe.wine : Cafe.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(17),
+          side:
+              BorderSide(color: primary ? const Color(0xFF85465A) : Cafe.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(17),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            child: Row(
+              children: [
+                Container(
+                  height: 46,
+                  width: 46,
+                  decoration: BoxDecoration(
+                    color: primary ? Cafe.deep : Cafe.cream,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(child: CafeImage(art, size: 34)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: Cafe.text(16,
+                            color: primary ? Cafe.cream : Cafe.ink,
+                            weight: FontWeight.w800)),
+                    Text(subtitle,
+                        style: Cafe.text(12,
+                            color: primary ? Cafe.lightMuted : Cafe.muted)),
+                  ],
+                )),
+                const RotatedBox(
+                    quarterTurns: 2, child: CafeImage(CafeArt.back, size: 24)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _HomeNav extends StatelessWidget {
+  const _HomeNav({required this.onOpen});
+
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (CafeArt.coffee, 'القعدة'),
+      (CafeArt.rooms, 'الغرف'),
+      (CafeArt.trophy, 'التحديات'),
+      (CafeArt.profile, 'حسابي'),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Cafe.paper,
+        border: Border(top: BorderSide(color: Cafe.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+      child: Row(
+        children: [
+          for (final (art, label) in items)
+            Expanded(
+              child: Semantics(
+                selected: art == CafeArt.coffee,
+                button: true,
+                child: InkWell(
+                  onTap: () {
+                    if (art != CafeArt.coffee) onOpen(label);
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: art == CafeArt.coffee
+                                ? Cafe.deep
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(child: CafeImage(art, size: 24)),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(label,
+                            style: Cafe.text(11,
+                                color: Cafe.wine,
+                                weight: art == CafeArt.coffee
+                                    ? FontWeight.w800
+                                    : FontWeight.w500)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
