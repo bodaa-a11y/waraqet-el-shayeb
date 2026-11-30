@@ -7,59 +7,85 @@ class _BotMoveStatus extends StatelessWidget {
   final bool reducedMotion;
 
   @override
-  Widget build(BuildContext context) {
-    final cardCount = switch (cue.stage) {
-      BotStage.hesitating || BotStage.drawing => 1,
-      BotStage.discarding => 2,
-      _ => 0,
-    };
-    final duration = switch (cue.stage) {
-      BotStage.drawing => const Duration(milliseconds: 600),
-      BotStage.discarding => const Duration(milliseconds: 800),
-      _ => const Duration(milliseconds: 500),
-    };
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CafeAvatar(cue.actor.id, size: 32),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text('${cue.actor.name} ${cue.stage.label}',
-                style:
-                    Cafe.text(13, color: Cafe.cream, weight: FontWeight.w700)),
-          ),
-          if (cardCount > 0) ...[
-            const SizedBox(width: 8),
-            TweenAnimationBuilder<double>(
-              key: ValueKey((cue.actor.id, cue.stage)),
-              duration: reducedMotion ? Duration.zero : duration,
-              tween: Tween(begin: reducedMotion ? 1 : 0, end: 1),
-              curve: Curves.easeInOutCubic,
-              builder: (context, value, child) {
-                final angle = cue.stage == BotStage.hesitating
-                    ? (value < .5 ? value : 1 - value) * .24
-                    : (1 - value) * -.2;
-                return Transform.translate(
-                  offset: Offset((1 - value) * (cardCount == 2 ? 18 : -12), 0),
-                  child: Transform.rotate(angle: angle, child: child),
-                );
-              },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < cardCount; i++)
-                    const SizedBox(
-                        width: 19,
-                        height: 30,
-                        child: CafeImage(CafeArt.cardBack)),
-                ],
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CafeAvatar(cue.actor.id, size: 32),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text('${cue.actor.name} ${cue.stage.label}',
+                  style: Cafe.text(13,
+                      color: Cafe.cream, weight: FontWeight.w700)),
+            ),
+            if (cue.stage == BotStage.hesitating) ...[
+              const SizedBox(width: 8),
+              TweenAnimationBuilder<double>(
+                key: ValueKey(cue.actor.id),
+                duration: reducedMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 500),
+                tween: Tween(begin: 0, end: 1),
+                builder: (context, value, child) {
+                  final sway = (value < .5 ? value : 1 - value) * .28;
+                  return Transform.rotate(angle: sway, child: child);
+                },
+                child: const SizedBox(
+                    width: 19, height: 30, child: CafeImage(CafeArt.cardBack)),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
+class _BotCardFlight extends StatelessWidget {
+  const _BotCardFlight({
+    super.key,
+    required this.start,
+    required this.end,
+    required this.discarding,
+  });
+
+  final Alignment start;
+  final Alignment end;
+  final bool discarding;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          duration: discarding ? botDiscardDuration : botDrawDuration,
+          tween: Tween(begin: 0, end: 1),
+          curve: Curves.easeInOutCubic,
+          builder: (context, progress, child) => Opacity(
+            opacity: (4 - 3.3 * progress).clamp(0.0, 1.0),
+            child: Align(
+              alignment: Alignment.lerp(start, end, progress)!,
+              child: Transform.translate(
+                offset: Offset(0, -48 * progress * (1 - progress)),
+                child:
+                    Transform.rotate(angle: .20 * (1 - progress), child: child),
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
+          ),
+          child: SizedBox(
+            width: discarding ? 64 : 46,
+            height: 65,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (discarding)
+                  Transform.translate(
+                      offset: const Offset(12, 2),
+                      child: Transform.rotate(angle: .14, child: _back)),
+                _back,
+              ],
+            ),
+          ),
+        ),
+      );
+
+  static const _back =
+      SizedBox(width: 43, height: 60, child: CafeImage(CafeArt.cardBack));
 }

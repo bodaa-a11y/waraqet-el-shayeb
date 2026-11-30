@@ -477,6 +477,33 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                           ),
                                         ),
                                       ),
+                                    if (session.botCue case final cue?
+                                        when !quality.isMinimal &&
+                                            (cue.stage == BotStage.drawing ||
+                                                cue.stage ==
+                                                    BotStage.discarding))
+                                      Positioned.fill(
+                                        child: _BotCardFlight(
+                                          key: ValueKey((
+                                            cue.actor.id,
+                                            cue.stage,
+                                            pub.version
+                                          )),
+                                          start: _botSeatAlignment(
+                                            cue.stage == BotStage.drawing
+                                                ? pub.drawTargetId
+                                                : cue.actor.id,
+                                            opponents,
+                                            roomy,
+                                          ),
+                                          end: cue.stage == BotStage.drawing
+                                              ? _botSeatAlignment(cue.actor.id,
+                                                  opponents, roomy)
+                                              : Alignment.center,
+                                          discarding:
+                                              cue.stage == BotStage.discarding,
+                                        ),
+                                      ),
                                     // Non-blocking Bezier Draw Flight Overlay
                                     if (_showDrawFlightOverlay)
                                       Positioned.fill(
@@ -651,6 +678,15 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
           ),
         ),
     ];
+  }
+
+  Alignment _botSeatAlignment(String? uid, List<String> opponents, bool roomy) {
+    final index = opponents.indexWhere((player) => player == uid);
+    if (index < 0) return const Alignment(0, .88);
+    final seats = roomy
+        ? PlayerSeatLayout.positions(opponents.length)
+        : _compactSeatPositions(opponents.length);
+    return seats[index];
   }
 
   List<Alignment> _compactSeatPositions(int count) => switch (count) {

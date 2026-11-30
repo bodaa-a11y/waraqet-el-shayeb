@@ -42,6 +42,9 @@ enum BotPersonality {
   }
 }
 
+const botDrawDuration = Duration(milliseconds: 600);
+const botDiscardDuration = Duration(milliseconds: 800);
+
 enum BotStage {
   thinking('بيفكر…'),
   sorting('بيرتّب ورقه…'),

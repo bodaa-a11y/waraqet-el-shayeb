@@ -1711,9 +1711,7 @@ class ActiveGameSessionController
         _botPolicy.think(bot) - Duration(milliseconds: alreadySpentMs);
     _queueBotStage(round, bot, BotStage.thinking, duration, () {
       _queueBotStage(round, bot, BotStage.hesitating, _botPolicy.pick(bot), () {
-        _queueBotStage(
-            round, bot, BotStage.drawing, const Duration(milliseconds: 600),
-            () {
+        _queueBotStage(round, bot, BotStage.drawing, botDrawDuration, () {
           _queueBotStage(
               round, bot, BotStage.placing, const Duration(seconds: 1), () {
             final target = state.publicRound?.drawTargetId;
@@ -1755,8 +1753,7 @@ class ActiveGameSessionController
       }
     }
 
-    _queueBotStage(
-        round, bot, BotStage.discarding, const Duration(milliseconds: 800), () {
+    _queueBotStage(round, bot, BotStage.discarding, botDiscardDuration, () {
       if (round.isResolvingPostDrawPair) {
         _queueBotStage(
             round, bot, BotStage.passing, const Duration(seconds: 1), discard);
