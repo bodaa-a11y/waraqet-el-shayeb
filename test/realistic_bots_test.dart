@@ -224,11 +224,18 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '6'));
     await tester.tap(find.text('ادخل قعدة التدريب'));
     await tester.pumpAndSettle();
-    expect(find.text('المعلم صبري'), findsOneWidget);
     final context = tester.element(find.byType(ElShayebOnlineApp));
     final game = ProviderScope.containerOf(context);
+    expect(
+        game
+            .read(activeGameSessionProvider)
+            .room!
+            .players
+            .map((player) => player.nickname),
+        contains('المعلم صبري'));
     final start = find.text(ArEgStrings.startGameBtn);
-    await tester.ensureVisible(start);
+    await tester.scrollUntilVisible(start, 180,
+        scrollable: find.byType(Scrollable).last);
     await tester.tap(start);
     await tester.pumpAndSettle();
     final session = game.read(activeGameSessionProvider);
