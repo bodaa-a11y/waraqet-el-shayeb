@@ -55,7 +55,16 @@ enum CafeArt {
   botPrince,
   botSabry,
   botCool,
-  table;
+  table,
+  radio,
+  musicNote,
+  playMusic,
+  pauseMusic,
+  skipNext,
+  skipPrev,
+  shuffleMusic,
+  repeatMusic,
+  volumeMute;
 
   String get file => switch (this) {
         cardBack => 'card_back',
@@ -65,6 +74,14 @@ enum CafeArt {
         botPrince => 'bot_prince',
         botSabry => 'bot_sabry',
         botCool => 'bot_cool',
+        musicNote => 'music_note',
+        playMusic => 'play_music',
+        pauseMusic => 'pause_music',
+        skipNext => 'skip_next',
+        skipPrev => 'skip_prev',
+        shuffleMusic => 'shuffle_music',
+        repeatMusic => 'repeat_music',
+        volumeMute => 'volume_mute',
         _ => name,
       };
 }

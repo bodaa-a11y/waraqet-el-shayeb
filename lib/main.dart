@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
+import 'core/music/qada_music_controller.dart';
 import 'features/chat/presentation/room_chat_sheet.dart';
 import 'features/game/application/game_controller.dart';
 import 'features/game/application/game_visual_theme_provider.dart';
@@ -69,6 +70,7 @@ class ElShayebOnlineApp extends ConsumerStatefulWidget {
 class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
   late AppRouteStage _stage;
   bool _guidedPractice = false;
+  late final AppLifecycleListener _lifecycleListener;
 
   @override
   void initState() {
@@ -79,10 +81,28 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
             ? AppRouteStage.home
             : AppRouteStage.onboarding)
         : AppRouteStage.splash;
+    _lifecycleListener = AppLifecycleListener(
+      onPause: () => ref
+          .read(qadaMusicProvider.notifier)
+          .handleAppLifecycle(AppLifecycleState.paused),
+      onHide: () => ref
+          .read(qadaMusicProvider.notifier)
+          .handleAppLifecycle(AppLifecycleState.hidden),
+      onResume: () => ref
+          .read(qadaMusicProvider.notifier)
+          .handleAppLifecycle(AppLifecycleState.resumed),
+    );
     Future.microtask(() {
       ref.read(playerProfileProvider.notifier).loadSavedPreferences();
       ref.read(gameVisualThemeProvider.notifier).loadSavedTheme();
+      ref.read(qadaMusicProvider.notifier).loadPreferences();
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
   }
 
   Future<void> _openPracticeSetup(BuildContext pageContext) async {

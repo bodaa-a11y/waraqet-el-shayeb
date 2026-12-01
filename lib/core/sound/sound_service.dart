@@ -38,6 +38,22 @@ class ShayebSoundService {
   static const double defaultVolume = 0.12;
   static const Duration _overlapCooldown = Duration(milliseconds: 110);
 
+  /// Non-exclusive audio context so short gameplay sound effects mix calmly
+  /// without stealing audio focus from «راديو القعدة» or the player's music.
+  static final AudioContext sfxAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: false,
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.game,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.ambient,
+      options: const {},
+    ),
+  );
+
   bool soundEnabled;
   bool hapticsEnabled;
   double _volume;
@@ -48,6 +64,7 @@ class ShayebSoundService {
   }
 
   AudioPlayer? _player;
+  bool _audioContextApplied = false;
   DateTime? _lastPlayedAt;
   bool _issuingPlayback = false;
 
@@ -112,6 +129,10 @@ class ShayebSoundService {
     final player = (_player ??= AudioPlayer());
     _issuingPlayback = true;
     try {
+      if (!_audioContextApplied) {
+        _audioContextApplied = true;
+        await player.setAudioContext(sfxAudioContext);
+      }
       await player.stop().timeout(const Duration(milliseconds: 250));
       await player
           .play(AssetSource('sounds/$file'), volume: _volume)

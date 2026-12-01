@@ -244,6 +244,7 @@ void main() {
     expect(find.text('المعلم بيراجع ورقه…'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await game.read(activeGameSessionProvider.notifier).leaveCurrentRoom();
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

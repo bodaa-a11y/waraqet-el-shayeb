@@ -4,22 +4,24 @@ class _GameTopBar extends StatelessWidget {
   const _GameTopBar({
     required this.room,
     required this.theme,
-    required this.remainingSeconds,
+    required this.remainingSecondsListenable,
     required this.hasTimer,
     required this.soundEnabled,
     required this.onToggleSound,
     required this.onLeave,
     required this.onChat,
+    this.latencyMs,
   });
 
   final RoomStateModel room;
   final GameVisualTheme theme;
-  final int remainingSeconds;
+  final ValueListenable<int> remainingSecondsListenable;
   final bool hasTimer;
   final bool soundEnabled;
   final VoidCallback onToggleSound;
   final VoidCallback onLeave;
   final VoidCallback onChat;
+  final int? latencyMs;
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +49,42 @@ class _GameTopBar extends StatelessWidget {
               ],
             ),
           ),
+          if (latencyMs != null)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: Cafe.panel,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Cafe.copper.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Text(
+                '${latencyMs}ms',
+                textDirection: TextDirection.ltr,
+                style: Cafe.text(
+                  10.5,
+                  color: Cafe.copper,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
           if (hasTimer)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text('${remainingSeconds}s',
+              child: ValueListenableBuilder<int>(
+                valueListenable: remainingSecondsListenable,
+                builder: (_, secs, __) => Text(
+                  '${secs}s',
                   textDirection: TextDirection.ltr,
-                  style: Cafe.text(12,
-                      color: theme.goldColor, weight: FontWeight.w800)),
+                  style: Cafe.text(
+                    12,
+                    color: theme.goldColor,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ),
           ArtAction(
               label: 'طريقة اللعب',

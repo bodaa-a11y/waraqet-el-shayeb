@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../core/music/qada_music_controller.dart';
 import '../../../theme/cafe_style.dart';
+import '../../music/presentation/qada_music_player.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../game/application/game_visual_theme_provider.dart';
 import '../../game/domain/game_visual_theme.dart';
@@ -915,6 +917,73 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 12),
+                Consumer(
+                  builder: (context, innerRef, _) {
+                    final music = innerRef.watch(qadaMusicProvider);
+                    final musicCtrl =
+                        innerRef.read(qadaMusicProvider.notifier);
+                    return Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const CafeImage(CafeArt.radio, size: 28),
+                            title: const Text('راديو القعدة والمزيكا'),
+                            subtitle: Text(music.displayTitleAr),
+                            trailing: TextButton(
+                              onPressed: () => showQadaMusicSheet(context),
+                              child: const Text('فتح'),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(
+                              children: [
+                                const CafeImage(CafeArt.musicNote, size: 22),
+                                Expanded(
+                                  child: Slider(
+                                    value: music.isMuted
+                                        ? 0.0
+                                        : music.volume.clamp(0.0, 1.0),
+                                    min: 0.0,
+                                    max: 1.0,
+                                    divisions: 20,
+                                    label:
+                                        '${((music.isMuted ? 0.0 : music.volume) * 100).round()}%',
+                                    activeColor: Cafe.copper,
+                                    onChanged: musicCtrl.setVolume,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: music.isMuted
+                                      ? 'إلغاء كتم الموسيقى'
+                                      : 'كتم الموسيقى',
+                                  onPressed: musicCtrl.toggleMute,
+                                  icon: CafeImage(
+                                    music.isMuted
+                                        ? CafeArt.volumeMute
+                                        : CafeArt.sound,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1, color: Colors.white12),
+                          SwitchListTile(
+                            title: const Text('تشغيل الموسيقى في الخلفية'),
+                            subtitle: const Text(
+                                'استمرار الراديو أو أغانيك عند تصغير اللعبة'),
+                            value: music.backgroundPlaybackEnabled,
+                            activeThumbColor: Cafe.copper,
+                            onChanged:
+                                musicCtrl.setBackgroundPlaybackEnabled,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 Card(

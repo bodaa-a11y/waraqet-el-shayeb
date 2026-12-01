@@ -1,7 +1,7 @@
 name: el_shayeb_online
 description: "ورقة الشايب | Waraqet El Shayeb — لعبة الكوتشينة المصرية الجماعية أونلاين"
 publish_to: "none"
-version: 1.4.0+5
+version: 1.5.0+6
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -21,7 +21,11 @@ dependencies:
   record: ^6.1.2
   share_plus: ^10.1.4
   audioplayers: ^6.8.1
+  audio_session: ^0.2.4
+  file_picker: ^10.3.10
   flutter_svg: 2.2.0
+  agora_rtc_engine: ^6.6.4
+  permission_handler: ^13.0.2
 
 dev_dependencies:
   flutter_test:

@@ -8,6 +8,11 @@ enable_anonymous_sign_ins = true
 [functions.game]
 verify_jwt = true
 
+# Voice control plane (Agora token issuance, block/report, room switch).
+# Isolated from `game` so a voice outage never affects gameplay.
+[functions.voice]
+verify_jwt = true
+
 # media verifies user JWTs inside the handler for getUploadUrl/attachMedia/getDownloadUrl,
 # and authenticates cleanupExpired cron calls via x-cron-secret (CLEANUP_CRON_SECRET).
 [functions.media]

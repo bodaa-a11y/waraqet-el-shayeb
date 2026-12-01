@@ -1,5 +1,6 @@
 import 'package:el_shayeb_online/core/sound/sound_service.dart';
 import 'package:el_shayeb_online/features/cards/domain/playing_card.dart';
+import 'package:el_shayeb_online/features/cards/presentation/playing_card_widget.dart';
 import 'package:el_shayeb_online/features/game/application/game_controller.dart';
 import 'package:el_shayeb_online/features/game/domain/dart_rules_engine.dart';
 import 'package:el_shayeb_online/features/game/domain/room_models.dart';
@@ -77,9 +78,17 @@ void main() {
           reason: 'Card $cardId should exist in hand fan');
       await tester.ensureVisible(finder);
       await tester.pump();
-      expect(finder.hitTestable(), findsOneWidget);
-      await tester.tap(finder);
-      await tester.pump(const Duration(milliseconds: 220));
+      final paintedCard =
+          find.descendant(of: finder, matching: find.byType(PlayingCardWidget));
+      final wasSelected =
+          tester.widget<PlayingCardWidget>(paintedCard).isSelected;
+      expect(paintedCard.hitTestable(), findsOneWidget);
+      await tester.tap(paintedCard);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 240));
+      expect(tester.widget<PlayingCardWidget>(paintedCard).isSelected,
+          !wasSelected,
+          reason: 'Tapping $cardId must change only that card selection.');
     }
 
     testWidgets(

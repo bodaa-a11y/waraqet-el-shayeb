@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Audited and overhauled online Supabase multiplayer performance: added composite indexes, set-based `rpc_commit_round`, single-roundtrip `rpc_get_room_bundle`, local ES256 JWKS verification in Edge Functions, immediate authoritative HTTP response reconciliation, `room_sync` Broadcast deltas, debounced Realtime listeners, targeted hand rescue on lag, duplicate-action guards, and isolated 1-second timer rebuilds.
+- Added «راديو القعدة» in-game Egyptian live radio player with a configurable directory of verified HTTPS stations, buffering/error handling, play/pause/mute/volume controls, and strict isolation from Supabase networking.
+- Added private local phone music playback (`file_picker` for MP3/AAC/M4A/WAV) with playlist, shuffle, repeat, missing-file recovery, and device-only `SharedPreferences` storage without ever uploading personal audio files to any server.
+- Separated game SFX audio focus (`AndroidAudioFocus.none` / ambient mixing) from music playback (`audio_session` music focus & interruptions), added independent SFX/Music volume sliders and optional background playback toggle, and designed original burgundy/copper/cream SVG vector controls.
+
 ## 1.4.0
 
 - Added five Egyptian computer characters with original shaded SVG portraits, separate moves and reactions.

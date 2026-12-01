@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/shayeb_theme.dart';
 import '../../../theme/cafe_style.dart';
 import '../../game/application/game_controller.dart';
 
@@ -30,7 +29,7 @@ class RoomConnectionView extends StatelessWidget {
             ? 'الاتصال اتقطع. بنحاول نرجّعك لنفس القعدة.'
             : 'بنزامن بيانات القعدة…';
     return Material(
-      color: ShayebColors.deepTableGreen,
+      color: Cafe.night,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -44,11 +43,23 @@ class RoomConnectionView extends StatelessWidget {
                     const CafeImage(CafeArt.link, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
-                        child:
-                            Text(label, style: const TextStyle(fontSize: 12))),
+                      child: Text(
+                        label,
+                        style: Cafe.text(
+                          12,
+                          color: interrupted ? Cafe.copper : Cafe.lightMuted,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                     if (interrupted)
                       TextButton(
-                          onPressed: onRetry, child: const Text('حاول تاني')),
+                        onPressed: onRetry,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Cafe.copper,
+                        ),
+                        child: const Text('حاول تاني'),
+                      ),
                   ],
                 ),
               ),
@@ -60,11 +71,15 @@ class RoomConnectionView extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(),
+                          const CircularProgressIndicator(color: Cafe.copper),
                           const SizedBox(height: 14),
                           TextButton(
-                              onPressed: onLeave,
-                              child: const Text('ارجع للرئيسية')),
+                            onPressed: onLeave,
+                            style: TextButton.styleFrom(
+                              foregroundColor: Cafe.cream,
+                            ),
+                            child: const Text('ارجع للرئيسية'),
+                          ),
                         ],
                       ),
                     ),

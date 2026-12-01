@@ -183,11 +183,11 @@ class ShayebGameBridge {
   // ---------------------------------------------------------------------------
   // 6. startGame & startMatch
   // ---------------------------------------------------------------------------
-  Future<void> startGame(String roomId) async {
-    await _invokeGame('startGame', {'roomId': roomId});
+  Future<Map<String, dynamic>> startGame(String roomId) async {
+    return await _invokeGame('startGame', {'roomId': roomId});
   }
 
-  Future<void> startMatch(String roomId) => startGame(roomId);
+  Future<Map<String, dynamic>> startMatch(String roomId) => startGame(roomId);
 
   // ---------------------------------------------------------------------------
   // 7. drawCard, discardPair, confirmInitialPairs & claimTurnTimeout
@@ -416,15 +416,114 @@ class ShayebGameBridge {
   // Realtime Subscriptions
   // ---------------------------------------------------------------------------
 
+  /// Fast single-roundtrip room + publicRound + ownHand + messages snapshot via
+  /// RLS-enforced `rpc_get_room_bundle`. Falls back to Edge `getRoomState` when
+  /// Challenge V2 results are active or if the RPC is unavailable.
+  Future<Map<String, dynamic>> fetchFastRoomBundle(String roomId) async {
+    try {
+      final raw = await _client
+          .rpc<dynamic>('rpc_get_room_bundle', params: {'p_room': roomId})
+          .timeout(const Duration(seconds: 8));
+      if (raw is Map) {
+        final data = Map<String, dynamic>.from(raw);
+        final status = data['status']?.toString();
+        if (data['challengeV2Level'] != null &&
+            (status == 'round_results' || status == 'finished')) {
+          return await getRoomState(roomId);
+        }
+        return data;
+      }
+    } catch (_) {
+      // Fall back to Edge getRoomState when RPC is missing or times out.
+    }
+    return await getRoomState(roomId);
+  }
+
+  /// Targeted single-row RLS fetch to rescue stale or delayed hand streams
+  /// during reconnection or rapid turn handoffs.
+  Future<ShayebDocSnapshot<Map<String, dynamic>>> fetchOwnHandDirect(
+    String roomId,
+  ) async {
+    final currentUid = uid;
+    if (currentUid.isEmpty) {
+      return const ShayebDocSnapshot(exists: false);
+    }
+    final row = await _client
+        .from('player_hands')
+        .select('cards, round_id, version')
+        .eq('room_id', roomId)
+        .eq('user_id', currentUid)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 6));
+    if (row == null) {
+      return const ShayebDocSnapshot(exists: false);
+    }
+    return ShayebDocSnapshot(
+      exists: true,
+      dataMap: {
+        'cards': row['cards'] ?? <dynamic>[],
+        'roundId': row['round_id'],
+        'version': row['version'],
+      },
+    );
+  }
+
+  /// Subscribes to low-latency Broadcast round deltas emitted by the game
+  /// Edge Function right when a move commits, ahead of Postgres WAL replication.
+  Stream<ShayebDocSnapshot<Map<String, dynamic>>> watchRoundDeltaBroadcast(
+    String roomId,
+  ) {
+    late StreamController<ShayebDocSnapshot<Map<String, dynamic>>> controller;
+    RealtimeChannel? channel;
+    var listening = true;
+
+    controller = StreamController<ShayebDocSnapshot<Map<String, dynamic>>>(
+      onListen: () {
+        channel = _client.channel('room_sync:$roomId')
+          ..onBroadcast(
+            event: 'round_delta',
+            callback: (payload) {
+              if (!listening) return;
+              final nested = payload['payload'];
+              final rawRound = payload['publicRound'] ??
+                  (nested is Map ? nested['publicRound'] : null);
+              if (rawRound is Map) {
+                controller.add(
+                  ShayebDocSnapshot(
+                    exists: true,
+                    dataMap: Map<String, dynamic>.from(rawRound),
+                  ),
+                );
+              }
+            },
+          )
+          ..subscribe();
+      },
+      onCancel: () async {
+        listening = false;
+        if (channel != null) {
+          await _client.removeChannel(channel!);
+        }
+        if (!controller.isClosed) {
+          unawaited(controller.close());
+        }
+      },
+    );
+
+    return controller.stream;
+  }
+
   /// Watches full authoritative room state (settings, players, active challenge).
   Stream<ShayebDocSnapshot<Map<String, dynamic>>> watchRoom(String roomId) {
     late StreamController<ShayebDocSnapshot<Map<String, dynamic>>> controller;
     RealtimeChannel? channel;
+    Timer? debounceTimer;
     var listening = true;
     var fetching = false;
     var refreshQueued = false;
 
     Future<void> fetchAndEmit() async {
+      if (!listening) return;
       if (fetching) {
         refreshQueued = true;
         return;
@@ -433,8 +532,8 @@ class ShayebGameBridge {
       do {
         refreshQueued = false;
         try {
-          final state =
-              await getRoomState(roomId).timeout(const Duration(seconds: 12));
+          final state = await fetchFastRoomBundle(roomId)
+              .timeout(const Duration(seconds: 14));
           if (listening) {
             controller.add(ShayebDocSnapshot(exists: true, dataMap: state));
           }
@@ -443,6 +542,14 @@ class ShayebGameBridge {
         }
       } while (listening && refreshQueued);
       fetching = false;
+    }
+
+    void scheduleFetch() {
+      if (!listening) return;
+      debounceTimer?.cancel();
+      debounceTimer = Timer(const Duration(milliseconds: 60), () {
+        if (listening) unawaited(fetchAndEmit());
+      });
     }
 
     controller = StreamController<ShayebDocSnapshot<Map<String, dynamic>>>(
@@ -458,7 +565,7 @@ class ShayebGameBridge {
                   column: 'id',
                   value: roomId,
                 ),
-                callback: (_) => fetchAndEmit(),
+                callback: (_) => scheduleFetch(),
               )
               ..onPostgresChanges(
                 event: PostgresChangeEvent.all,
@@ -469,7 +576,7 @@ class ShayebGameBridge {
                   column: 'room_id',
                   value: roomId,
                 ),
-                callback: (_) => fetchAndEmit(),
+                callback: (_) => scheduleFetch(),
               )
               ..onPostgresChanges(
                 event: PostgresChangeEvent.all,
@@ -480,24 +587,29 @@ class ShayebGameBridge {
                   column: 'room_id',
                   value: roomId,
                 ),
-                callback: (_) => fetchAndEmit(),
+                callback: (_) => scheduleFetch(),
               )
               ..subscribe((status, [error]) {
                 if (!listening) return;
                 if (status == RealtimeSubscribeStatus.subscribed) {
                   unawaited(fetchAndEmit());
-                } else {
-                  controller
-                      .addError(error ?? StateError('Realtime ${status.name}'));
+                } else if (status == RealtimeSubscribeStatus.channelError ||
+                    status == RealtimeSubscribeStatus.timedOut) {
+                  controller.addError(
+                    error ?? StateError('Realtime ${status.name}'),
+                  );
                 }
               });
       },
       onCancel: () async {
         listening = false;
+        debounceTimer?.cancel();
         if (channel != null) {
           await _client.removeChannel(channel!);
         }
-        unawaited(controller.close());
+        if (!controller.isClosed) {
+          unawaited(controller.close());
+        }
       },
     );
 
@@ -627,10 +739,12 @@ class ShayebGameBridge {
     Map<String, dynamic> body,
   ) async {
     try {
-      final response = await _client.functions.invoke(
-        'game',
-        body: {'action': action, ...body},
-      );
+      final response = await _client.functions
+          .invoke(
+            'game',
+            body: {'action': action, ...body},
+          )
+          .timeout(const Duration(seconds: 12));
       if (response.status >= 400) {
         final errData = response.data;
         final errorText = errData is Map ? errData['error']?.toString() : null;
@@ -641,6 +755,8 @@ class ShayebGameBridge {
         return Map<String, dynamic>.from(data);
       }
       return {'ok': true};
+    } on TimeoutException {
+      throw StateError('الاتصال بطيء حبتين، بنحاول نحدّث الدور تاني');
     } on FunctionException catch (e) {
       final errDetails = e.details;
       if (errDetails is Map && errDetails['error'] != null) {

@@ -45,10 +45,12 @@ for (const n of [2, 3, 4, 5, 6]) {
 
     for (const pid of players) {
       round = resolvePairsFor(round, pid);
-      round = confirmInitialPairs(round, {
-        actorId: pid,
-        expectedVersion: round.version,
-      });
+      if (round.status === "playing" && !round.initialPairsDone.includes(pid)) {
+        round = confirmInitialPairs(round, {
+          actorId: pid,
+          expectedVersion: round.version,
+        });
+      }
       assertRoundInvariants(round);
     }
 
