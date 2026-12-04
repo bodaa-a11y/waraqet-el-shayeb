@@ -50,11 +50,38 @@ enum CafeArt {
   jack,
   cardBack,
   challengeDeal,
-  table;
+  botTeacher,
+  botLucky,
+  botPrince,
+  botSabry,
+  botCool,
+  table,
+  radio,
+  musicNote,
+  playMusic,
+  pauseMusic,
+  skipNext,
+  skipPrev,
+  shuffleMusic,
+  repeatMusic,
+  volumeMute;
 
   String get file => switch (this) {
         cardBack => 'card_back',
         challengeDeal => 'challenge_deal',
+        botTeacher => 'bot_teacher',
+        botLucky => 'bot_lucky',
+        botPrince => 'bot_prince',
+        botSabry => 'bot_sabry',
+        botCool => 'bot_cool',
+        musicNote => 'music_note',
+        playMusic => 'play_music',
+        pauseMusic => 'pause_music',
+        skipNext => 'skip_next',
+        skipPrev => 'skip_prev',
+        shuffleMusic => 'shuffle_music',
+        repeatMusic => 'repeat_music',
+        volumeMute => 'volume_mute',
         _ => name,
       };
 }
@@ -165,6 +192,11 @@ class CafeAvatar extends StatelessWidget {
       'avatar_6' => CafeArt.friends,
       'avatar_7' => CafeArt.coffee,
       'avatar_8' => CafeArt.trophy,
+      'bot_teacher' => CafeArt.botTeacher,
+      'bot_lucky' => CafeArt.botLucky,
+      'bot_prince' => CafeArt.botPrince,
+      'bot_sabry' => CafeArt.botSabry,
+      'bot_cool' => CafeArt.botCool,
       _ => CafeArt.profile,
     };
     return CafeImage(art, size: size);

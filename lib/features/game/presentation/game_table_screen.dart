@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/music/qada_music_controller.dart';
 import '../../../core/sound/sound_service.dart';
+import '../../music/presentation/qada_music_player.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../theme/cafe_style.dart';
 import '../../cards/presentation/cafe_card_face.dart';
@@ -15,6 +18,7 @@ import '../animations/player_reaction_animation.dart';
 import '../animations/theme_transition_animation.dart';
 import '../application/game_controller.dart';
 import '../application/game_visual_theme_provider.dart';
+import '../domain/bot_behavior.dart';
 import '../domain/dart_rules_engine.dart';
 import '../domain/game_visual_theme.dart';
 import '../domain/pair_hint_service.dart';
@@ -24,6 +28,7 @@ import 'widgets/player_seat_layout.dart';
 
 part 'game_table_chrome.dart';
 part 'game_table_board.dart';
+part 'game_table_bot_cue.dart';
 part 'game_table_hand.dart';
 
 /// Full Cinematic Multiplayer Game Table Screen.
@@ -53,7 +58,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
   String? _pairWarning;
   bool _isAnimatingDiscard = false;
   Timer? _countdownTimer;
-  int _remainingSeconds = 45;
+  final ValueNotifier<int> _remainingSecondsNotifier = ValueNotifier<int>(45);
   String? _claimedTimeoutKey;
 
   // Active non-blocking visual overlays triggered by authoritative events
@@ -76,8 +81,8 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
       final seconds =
           ((deadline - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
       final remaining = seconds.clamp(0, 120).toInt();
-      if (_remainingSeconds != remaining) {
-        setState(() => _remainingSeconds = remaining);
+      if (_remainingSecondsNotifier.value != remaining) {
+        _remainingSecondsNotifier.value = remaining;
       }
       final key = '${room.roomId}:${room.roundNumber}:${pub.version}';
       if (seconds <= 0 &&
@@ -105,8 +110,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     RoomStateModel room,
     PublicRoundModel pub,
     PlayerProfile profile,
-    GameEffectsQuality quality,
-  ) {
+    GameEffectsQuality quality, {
+    required bool botMove,
+  }) {
     final newEvents = _coordinator.deriveNewEvents(
       room: room,
       publicRound: pub,
@@ -125,10 +131,12 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
             });
             break;
           case GameAnimationEventType.cardDrawn:
-            setState(() => _showDrawFlightOverlay = true);
+            if (!botMove) setState(() => _showDrawFlightOverlay = true);
             break;
           case GameAnimationEventType.pairMatched:
-            setState(() => _activePairAnimationCount = ev.pairsRemoved);
+            if (!botMove) {
+              setState(() => _activePairAnimationCount = ev.pairsRemoved);
+            }
             break;
           default:
             break;
@@ -185,6 +193,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     PublicRoundModel pub,
   ) {
     if (_isAnimatingDiscard || index < 0 || index >= ownHand.length) return;
+    if (ref.read(activeGameSessionProvider).errorMessage != null) {
+      ref.read(activeGameSessionProvider.notifier).clearError();
+    }
     final tapped = ownHand[index];
     setState(() {
       if (_selectedCardIds.contains(tapped.id)) {
@@ -267,6 +278,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _remainingSecondsNotifier.dispose();
     super.dispose();
   }
 
@@ -286,7 +298,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
       reducedMotion:
           profile.reducedMotion || MediaQuery.disableAnimationsOf(context),
     );
-    _processNewAnimationEvents(room, pub, profile, quality);
+    _processNewAnimationEvents(room, pub, profile, quality,
+        botMove: !session.isOnlineFirebase &&
+            BotPersonality.forPlayer(pub.lastMoveActorId) != null);
     _reconcileSelection(session.ownHand);
 
     final canDiscardPairs = pub.status == 'playing' &&
@@ -318,9 +332,6 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
 
     final totalTimerSecs =
         room.turnTimerSeconds > 0 ? room.turnTimerSeconds : 45;
-    final turnProgress = pub.turnDeadlineMs != null
-        ? (_remainingSeconds / totalTimerSecs).clamp(0.0, 1.0)
-        : null;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -342,9 +353,13 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                         _GameTopBar(
                           room: room,
                           theme: theme,
-                          remainingSeconds: _remainingSeconds,
+                          remainingSecondsListenable:
+                              _remainingSecondsNotifier,
                           hasTimer: pub.turnDeadlineMs != null &&
                               pub.status == 'playing',
+                          latencyMs: session.isOnlineFirebase
+                              ? session.lastLatencyMs
+                              : null,
                           soundEnabled: profile.soundEnabled,
                           onToggleSound: () => ref
                               .read(playerProfileProvider.notifier)
@@ -354,6 +369,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                           onLeave: _leaveAfterConfirmation,
                           onChat: widget.onOpenChat,
                         ),
+                        const QadaMusicCompactBar(),
                         if (session.bannerNotification != null)
                           _GameBanner(
                             text: session.bannerNotification!,
@@ -396,7 +412,8 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                       theme,
                                       isMyTurn,
                                       quality,
-                                      turnProgress,
+                                      _remainingSecondsNotifier,
+                                      totalTimerSecs,
                                       session.activeReactions,
                                       compact: !roomy,
                                     ),
@@ -422,6 +439,9 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                                   _selectedTargetCardIndex,
                                               reducedMotion: quality.isMinimal,
                                               onDraw: _draw,
+                                              botCue: session.botCue,
+                                              awaitingLocalReveal:
+                                                  session.awaitingLocalReveal,
                                             ),
                                           ),
                                         ),
@@ -465,6 +485,30 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                               );
                                             },
                                           ),
+                                        ),
+                                      ),
+                                    if (session.botCue case final cue?
+                                        when !quality.isMinimal &&
+                                            (cue.stage == BotStage.drawing ||
+                                                cue.stage ==
+                                                    BotStage.discarding))
+                                      Positioned.fill(
+                                        child: _BotCardFlight(
+                                          key: ValueKey(
+                                              (cue.actor.id, cue.stage)),
+                                          start: _botSeatAlignment(
+                                            cue.stage == BotStage.drawing
+                                                ? pub.drawTargetId
+                                                : cue.actor.id,
+                                            opponents,
+                                            roomy,
+                                          ),
+                                          end: cue.stage == BotStage.drawing
+                                              ? _botSeatAlignment(cue.actor.id,
+                                                  opponents, roomy)
+                                              : Alignment.center,
+                                          discarding:
+                                              cue.stage == BotStage.discarding,
                                         ),
                                       ),
                                     // Non-blocking Bezier Draw Flight Overlay
@@ -524,6 +568,21 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                             ),
                                       ),
                                     ),
+                                    if (ref.watch(qadaMusicProvider
+                                        .select((m) => m.isExpanded)))
+                                      Positioned(
+                                        top: 6,
+                                        left: 8,
+                                        right: 8,
+                                        child: Center(
+                                          child: QadaMusicDrawer(
+                                            onClose: () => ref
+                                                .read(
+                                                    qadaMusicProvider.notifier)
+                                                .setExpanded(false),
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -580,7 +639,8 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     required GameVisualTheme theme,
     required bool isMyTurn,
     required GameEffectsQuality quality,
-    required double? turnProgress,
+    required ValueListenable<int> remainingSecondsListenable,
+    required int totalTimerSecs,
     required String? reaction,
     bool compact = false,
   }) {
@@ -590,18 +650,48 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
       publicRound: round,
       playerUid: uid,
     );
+    final isCurrent = round.currentPlayerId == uid;
+    final isDrawTarget =
+        round.isWaitingForDraw && isMyTurn && round.drawTargetId == uid;
+    final hasEscaped = count == 0 && round.finishOrder.contains(uid);
+    final nickname = room.nicknameOf(uid);
+    final avatarId = room.avatarOf(uid);
+    final score = room.scores[uid] ?? 0;
+
+    if (isCurrent && round.turnDeadlineMs != null) {
+      return ValueListenableBuilder<int>(
+        valueListenable: remainingSecondsListenable,
+        builder: (_, secs, __) => _OpponentSeat(
+          nickname: nickname,
+          avatarId: avatarId,
+          avatarState: avatarState,
+          quality: quality,
+          turnProgress: (secs / totalTimerSecs).clamp(0.0, 1.0),
+          count: count,
+          score: score,
+          isCurrent: true,
+          isDrawTarget: isDrawTarget,
+          hasEscaped: hasEscaped,
+          isInitialPhase: round.isInitialPairsPhase,
+          isInitialReady: round.isInitialPairsConfirmed(uid),
+          reaction: reaction,
+          gold: theme.goldColor,
+          compact: compact,
+        ),
+      );
+    }
+
     return _OpponentSeat(
-      nickname: room.nicknameOf(uid),
-      avatarId: room.avatarOf(uid),
+      nickname: nickname,
+      avatarId: avatarId,
       avatarState: avatarState,
       quality: quality,
-      turnProgress: round.currentPlayerId == uid ? turnProgress : null,
+      turnProgress: null,
       count: count,
-      score: room.scores[uid] ?? 0,
-      isCurrent: round.currentPlayerId == uid,
-      isDrawTarget:
-          round.isWaitingForDraw && isMyTurn && round.drawTargetId == uid,
-      hasEscaped: count == 0 && round.finishOrder.contains(uid),
+      score: score,
+      isCurrent: isCurrent,
+      isDrawTarget: isDrawTarget,
+      hasEscaped: hasEscaped,
       isInitialPhase: round.isInitialPairsPhase,
       isInitialReady: round.isInitialPairsConfirmed(uid),
       reaction: reaction,
@@ -617,7 +707,8 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     GameVisualTheme theme,
     bool isMyTurn,
     GameEffectsQuality quality,
-    double? turnProgress,
+    ValueListenable<int> remainingSecondsListenable,
+    int totalTimerSecs,
     Map<String, String> reactions, {
     required bool compact,
   }) {
@@ -635,12 +726,22 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
             theme: theme,
             isMyTurn: isMyTurn,
             quality: quality,
-            turnProgress: turnProgress,
+            remainingSecondsListenable: remainingSecondsListenable,
+            totalTimerSecs: totalTimerSecs,
             reaction: reactions[opponents[i]],
             compact: compact,
           ),
         ),
     ];
+  }
+
+  Alignment _botSeatAlignment(String? uid, List<String> opponents, bool roomy) {
+    final index = opponents.indexWhere((player) => player == uid);
+    if (index < 0) return const Alignment(0, .88);
+    final seats = roomy
+        ? PlayerSeatLayout.positions(opponents.length)
+        : _compactSeatPositions(opponents.length);
+    return seats[index];
   }
 
   List<Alignment> _compactSeatPositions(int count) => switch (count) {

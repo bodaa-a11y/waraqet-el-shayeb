@@ -1,5 +1,6 @@
 import 'package:el_shayeb_online/core/sound/sound_service.dart';
 import 'package:el_shayeb_online/features/cards/domain/playing_card.dart';
+import 'package:el_shayeb_online/features/cards/presentation/playing_card_widget.dart';
 import 'package:el_shayeb_online/features/game/application/game_controller.dart';
 import 'package:el_shayeb_online/features/game/domain/dart_rules_engine.dart';
 import 'package:el_shayeb_online/features/game/domain/room_models.dart';
@@ -16,7 +17,9 @@ void main() {
   });
 
   group('Soft acoustic audio & volume migration (Acceptance #12)', () {
-    test('Default volume is quiet (0.12), cardSelect is muted, and loud prefs migrate safely', () async {
+    test(
+        'Default volume is quiet (0.12), cardSelect is muted, and loud prefs migrate safely',
+        () async {
       expect(ShayebSoundService.defaultVolume, 0.12);
       const freshProfile = PlayerProfile(
         uid: 'u1',
@@ -25,10 +28,14 @@ void main() {
       );
       expect(freshProfile.soundVolume, 0.12);
 
-      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.cardSelect), isFalse);
-      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.kingSuspense), isFalse);
-      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.pairMatched), isTrue);
-      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.cardDraw), isTrue);
+      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.cardSelect),
+          isFalse);
+      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.kingSuspense),
+          isFalse);
+      expect(ShayebSoundService.isEventAudible(ShayebSoundEvent.pairMatched),
+          isTrue);
+      expect(
+          ShayebSoundService.isEventAudible(ShayebSoundEvent.cardDraw), isTrue);
 
       // Simulate legacy loud saved volume (0.78, schema v1) -> safely migrates to 0.12
       SharedPreferences.setMockInitialValues(<String, Object>{
@@ -40,7 +47,9 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      await container.read(playerProfileProvider.notifier).loadSavedPreferences();
+      await container
+          .read(playerProfileProvider.notifier)
+          .loadSavedPreferences();
       final migrated = container.read(playerProfileProvider);
       expect(migrated.soundVolume, 0.12);
       final prefs = await SharedPreferences.getInstance();
@@ -55,7 +64,9 @@ void main() {
       });
       final container2 = ProviderContainer();
       addTearDown(container2.dispose);
-      await container2.read(playerProfileProvider.notifier).loadSavedPreferences();
+      await container2
+          .read(playerProfileProvider.notifier)
+          .loadSavedPreferences();
       expect(container2.read(playerProfileProvider).soundVolume, 0.25);
     });
   });
@@ -63,13 +74,21 @@ void main() {
   group('Manual pair gameplay UI & rules (Acceptance #1-#10)', () {
     Future<void> tapHandCard(WidgetTester tester, String cardId) async {
       final finder = find.byKey(ValueKey('hand_pos_$cardId'));
-      expect(finder, findsOneWidget, reason: 'Card $cardId should exist in hand fan');
+      expect(finder, findsOneWidget,
+          reason: 'Card $cardId should exist in hand fan');
       await tester.ensureVisible(finder);
       await tester.pump();
-      // AnimatedCardFan overlaps cards to the right; left 12px strip is unobstructed
-      final topLeft = tester.getTopLeft(finder);
-      await tester.tapAt(topLeft + const Offset(12, 54));
-      await tester.pump(const Duration(milliseconds: 220));
+      final paintedCard =
+          find.descendant(of: finder, matching: find.byType(PlayingCardWidget));
+      final wasSelected =
+          tester.widget<PlayingCardWidget>(paintedCard).isSelected;
+      expect(paintedCard.hitTestable(), findsOneWidget);
+      await tester.tap(paintedCard);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 240));
+      expect(tester.widget<PlayingCardWidget>(paintedCard).isSelected,
+          !wasSelected,
+          reason: 'Tapping $cardId must change only that card selection.');
     }
 
     testWidgets(
@@ -119,8 +138,11 @@ void main() {
         // Acceptance #7: Drawing blocked before initial pairs complete
         await controller.drawCardFromTarget(0);
         await tester.pump();
-        expect(container.read(activeGameSessionProvider).publicRound!.turnNumber, 0);
-        expect(container.read(activeGameSessionProvider).publicRound!.phase, 'RESOLVING_INITIAL_PAIRS');
+        expect(
+            container.read(activeGameSessionProvider).publicRound!.turnNumber,
+            0);
+        expect(container.read(activeGameSessionProvider).publicRound!.phase,
+            'RESOLVING_INITIAL_PAIRS');
 
         // Acceptance #5: Select two different ranks -> mismatch warning shown, discard button hidden
         var hand = container.read(activeGameSessionProvider).ownHand;
@@ -151,7 +173,8 @@ void main() {
         final kingCard = hand.where((c) => c.isElShayeb).firstOrNull;
         if (kingCard != null) {
           final partner = hand.firstWhere((c) => c.id != kingCard.id);
-          final kingRejected = await controller.discardPair(kingCard.id, partner.id);
+          final kingRejected =
+              await controller.discardPair(kingCard.id, partner.id);
           expect(kingRejected, isFalse);
           await tapHandCard(tester, kingCard.id);
           await tapHandCard(tester, partner.id);
@@ -167,13 +190,18 @@ void main() {
           hand = container.read(activeGameSessionProvider).ownHand;
           final pair = ShayebDartRulesEngine.findFirstPair(hand)!;
           final prevLen = hand.length;
-          final prevDiscarded = container.read(activeGameSessionProvider).publicRound!.discardCount;
+          final prevDiscarded = container
+              .read(activeGameSessionProvider)
+              .publicRound!
+              .discardCount;
 
           await tapHandCard(tester, pair.$1);
           await tapHandCard(tester, pair.$2);
 
-          expect(find.byKey(ValueKey('card_match_check_${pair.$1}')), findsOneWidget);
-          expect(find.byKey(ValueKey('card_match_check_${pair.$2}')), findsOneWidget);
+          expect(find.byKey(ValueKey('card_match_check_${pair.$1}')),
+              findsOneWidget);
+          expect(find.byKey(ValueKey('card_match_check_${pair.$2}')),
+              findsOneWidget);
           expect(find.byKey(const Key('btn_discard_pair')), findsOneWidget);
           expect(find.text(ArEgStrings.discardPairBtn), findsOneWidget);
 
@@ -183,13 +211,17 @@ void main() {
 
           final after = container.read(activeGameSessionProvider);
           expect(after.ownHand.length, prevLen - 2);
-          expect(after.ownHand.any((c) => c.id == pair.$1 || c.id == pair.$2), isFalse);
-          expect(after.publicRound!.discardCount, greaterThanOrEqualTo(prevDiscarded + 2));
-          expect((after.publicRound!.discardCount - prevDiscarded).isEven, isTrue);
+          expect(after.ownHand.any((c) => c.id == pair.$1 || c.id == pair.$2),
+              isFalse);
+          expect(after.publicRound!.discardCount,
+              greaterThanOrEqualTo(prevDiscarded + 2));
+          expect(
+              (after.publicRound!.discardCount - prevDiscarded).isEven, isTrue);
         }
 
         // Once no pairs remain, «خلصت تنزيل» button appears
-        expect(find.byKey(const Key('btn_confirm_initial_pairs')), findsOneWidget);
+        expect(
+            find.byKey(const Key('btn_confirm_initial_pairs')), findsOneWidget);
         expect(find.text(ArEgStrings.confirmInitialPairsBtn), findsOneWidget);
         await tester.tap(find.byKey(const Key('btn_confirm_initial_pairs')));
         await tester.pump();
@@ -197,13 +229,16 @@ void main() {
         // Pump ticks until bots finish discarding & confirming initial pairs
         for (var tick = 0; tick < 60; tick++) {
           await tester.pump(const Duration(milliseconds: 600));
-          final phase = container.read(activeGameSessionProvider).publicRound?.phase;
+          final phase =
+              container.read(activeGameSessionProvider).publicRound?.phase;
           if (phase != 'RESOLVING_INITIAL_PAIRS') break;
         }
 
-        final postInitial = container.read(activeGameSessionProvider).publicRound!;
+        final postInitial =
+            container.read(activeGameSessionProvider).publicRound!;
         expect(
-          postInitial.phase == 'WAITING_FOR_DRAW' || postInitial.phase == 'ROUND_COMPLETED',
+          postInitial.phase == 'WAITING_FOR_DRAW' ||
+              postInitial.phase == 'ROUND_COMPLETED',
           isTrue,
         );
         expect(tester.takeException(), isNull);
@@ -254,24 +289,32 @@ void main() {
         var sawPostDrawResolving = false;
         var guard = 0;
 
-        while (guard++ < 400) {
+        while (guard++ < 1600) {
           final st = container.read(activeGameSessionProvider);
           final pub = st.publicRound;
           if (pub == null || pub.status == 'finished') break;
+          if (st.awaitingLocalReveal) {
+            await tester.pump(const Duration(milliseconds: 400));
+            continue;
+          }
 
           if (pub.isInitialPairsPhase) {
             await tester.pump(const Duration(milliseconds: 600));
             continue;
           }
 
-          if (pub.isResolvingPostDrawPair && pub.pendingPairPlayerId == humanUid) {
+          if (pub.isResolvingPostDrawPair &&
+              pub.pendingPairPlayerId == humanUid) {
             sawPostDrawResolving = true;
             expect(pub.currentPlayerId, humanUid);
             // Attempting next draw MUST be blocked until pair is manually discarded
             final verBeforeBlock = pub.version;
             await controller.drawCardFromTarget(0);
-            expect(container.read(activeGameSessionProvider).publicRound!.version, verBeforeBlock);
-            expect(container.read(activeGameSessionProvider).publicRound!.phase, 'RESOLVING_PAIRS');
+            expect(
+                container.read(activeGameSessionProvider).publicRound!.version,
+                verBeforeBlock);
+            expect(container.read(activeGameSessionProvider).publicRound!.phase,
+                'RESOLVING_PAIRS');
 
             final pair = ShayebDartRulesEngine.findFirstPair(
               container.read(activeGameSessionProvider).ownHand,
@@ -294,7 +337,9 @@ void main() {
         expect(finalState.publicRound?.phase, 'ROUND_COMPLETED');
         expect(finalState.publicRound?.discardCount, 48);
         expect(finalState.publicRound?.loserId, isNotNull);
-        expect(sawPostDrawResolving || finalState.publicRound!.loserId != humanUid, isTrue);
+        expect(
+            sawPostDrawResolving || finalState.publicRound!.loserId != humanUid,
+            isTrue);
 
         await controller.leaveCurrentRoom();
         await tester.pump(const Duration(seconds: 2));

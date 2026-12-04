@@ -131,7 +131,7 @@ void main() {
     });
 
     testWidgets(
-        'Full Egyptian RTL flow: Home -> Instant Café Room -> Lobby -> Start Game Table',
+        'Full Egyptian RTL flow: Home -> Practice Setup -> Lobby -> Start Game Table',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -150,11 +150,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Tap Instant Café Room to enter the 4-player Lobby
+      // Use the default four seats through the practice setup.
       final quickPracticeFinder = find.textContaining('تمرّن مع الكمبيوتر');
       await tester.ensureVisible(quickPracticeFinder);
       await tester.pumpAndSettle();
       await tester.tap(quickPracticeFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ادخل قعدة التدريب'));
       await tester.pumpAndSettle();
 
       expect(find.text(ArEgStrings.roomCodePrefix), findsOneWidget);
@@ -203,6 +205,8 @@ void main() {
       await tester.ensureVisible(quickPracticeFinder);
       await tester.pumpAndSettle();
       await tester.tap(quickPracticeFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ادخل قعدة التدريب'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(ArEgStrings.startGameBtn));

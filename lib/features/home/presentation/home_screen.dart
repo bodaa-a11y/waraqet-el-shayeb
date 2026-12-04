@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../cards/domain/playing_card.dart';
 import '../../cards/presentation/cafe_card_face.dart';
+import '../../music/presentation/qada_music_player.dart';
 import '../../../theme/cafe_style.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -88,12 +89,22 @@ class HomeScreen extends StatelessWidget {
                       const CafeMark(),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text('ورقة الشايب',
-                            style: Cafe.text(
-                              19,
-                              weight: FontWeight.w800,
-                            )),
+                        child: Text(
+                          'ورقة الشايب',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Cafe.text(
+                            19,
+                            weight: FontWeight.w800,
+                          ),
+                        ),
                       ),
+                      ArtAction(
+                        label: 'راديو القعدة',
+                        art: CafeArt.radio,
+                        onTap: () => showQadaMusicSheet(context),
+                      ),
+                      const SizedBox(width: 6),
                       ArtAction(
                         label: 'الإعدادات',
                         art: CafeArt.settings,

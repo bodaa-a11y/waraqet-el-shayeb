@@ -24,6 +24,38 @@ function buildRoundCompletion(round: RoundState) {
   };
 }
 
+function emitPublicRoundBroadcast(roomId: string, publicRound: unknown): void {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey || !roomId || !publicRound) return;
+
+  const task = fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messages: [
+        {
+          topic: `room_sync:${roomId}`,
+          event: "round_delta",
+          payload: { publicRound },
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(2500),
+  }).catch(() => undefined);
+
+  const edgeRuntime = (
+    globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }
+  ).EdgeRuntime;
+  if (edgeRuntime?.waitUntil) {
+    edgeRuntime.waitUntil(task);
+  }
+}
+
 function extractAction(req: Request, body: Record<string, unknown>): string {
   const url = new URL(req.url);
   const pathParts = url.pathname.split("/").filter(Boolean);
@@ -243,11 +275,16 @@ Deno.serve(async (req: Request) => {
           },
         });
         if (commitErr) throw commitErr;
-        return jsonResponse(commitRes);
+        emitPublicRoundBroadcast(roomId, pub);
+        return jsonResponse({
+          ...(commitRes as Record<string, unknown>),
+          publicRound: pub,
+          ownHand: round.hands[uid] ?? [],
+        });
       }
 
       // ----------------------------------------------------------------------
-      // 7. drawCard & claimTurnTimeout
+      // 7. drawCard
       // ----------------------------------------------------------------------
       case "drawCard": {
         const roomId = String(body.roomId || "");
@@ -262,23 +299,17 @@ Deno.serve(async (req: Request) => {
           return errorResponse("رقم الورقة أو إصدار الدور غير صالح", "invalid_argument", 400);
         }
 
-        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_context", {
-          p: { roomId, uid },
+        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_action_context", {
+          p: { roomId, uid, actionId },
         });
         if (ctxErr) throw ctxErr;
 
-        // Idempotency check before checking playing state / calling executeDraw
-        const { data: priorAction } = await adminClient
-          .from("game_actions")
-          .select("user_id, result")
-          .eq("room_id", roomId)
-          .eq("action_id", actionId)
-          .maybeSingle();
-        if (priorAction) {
-          if (priorAction.user_id !== uid) {
-            return errorResponse("الحركة دي تخص لاعب تاني", "forbidden", 403);
-          }
-          return jsonResponse({ ...(priorAction.result as Record<string, unknown>), applied: false, alreadyApplied: true });
+        if (ctx.alreadyApplied) {
+          return jsonResponse({
+            ...(ctx.priorResult as Record<string, unknown>),
+            applied: false,
+            alreadyApplied: true,
+          });
         }
 
         const room = ctx.room;
@@ -313,14 +344,14 @@ Deno.serve(async (req: Request) => {
         const messages: Array<{ text: string; eventType: string }> = [];
         if (nextRound.phase === "RESOLVING_PAIRS") {
           messages.push({
-            text: `${actorName} سحب من ${targetName} وعمل جوز! مستنيين ينزّله 🎯`,
+            text: `${actorName} سحب من ${targetName} وعمل جوز! مستنيين ينزّله`,
             eventType: "pair_pending",
           });
         }
         for (const esc of nextRound.lastMove?.finishedPlayerIds ?? []) {
           const escName = players.find((p) => p.uid === esc)?.nickname ?? "لاعب";
           messages.push({
-            text: `${escName} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨`,
+            text: `${escName} صفّى ورقه وفلت من الشايب!`,
             eventType: "player_escaped",
           });
         }
@@ -344,7 +375,11 @@ Deno.serve(async (req: Request) => {
               secretState: nextRound,
               hands: nextRound.hands,
             },
-            newDiscards: toDiscardedPairs(nextRound.discarded.slice(prevRound.discarded.length), nextRound.turnNumber, uid),
+            newDiscards: toDiscardedPairs(
+              nextRound.discarded.slice(prevRound.discarded.length),
+              nextRound.turnNumber,
+              uid,
+            ),
             messages,
             completion,
             result: {
@@ -359,7 +394,12 @@ Deno.serve(async (req: Request) => {
           },
         });
         if (commitErr) throw commitErr;
-        return jsonResponse(commitRes);
+        emitPublicRoundBroadcast(roomId, pub);
+        return jsonResponse({
+          ...(commitRes as Record<string, unknown>),
+          publicRound: pub,
+          ownHand: nextRound.hands[uid] ?? [],
+        });
       }
 
       // ----------------------------------------------------------------------
@@ -378,22 +418,17 @@ Deno.serve(async (req: Request) => {
           return errorResponse("إصدار الدور غير صالح", "invalid_argument", 400);
         }
 
-        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_context", {
-          p: { roomId, uid },
+        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_action_context", {
+          p: { roomId, uid, actionId },
         });
         if (ctxErr) throw ctxErr;
 
-        const { data: priorAction } = await adminClient
-          .from("game_actions")
-          .select("user_id, result")
-          .eq("room_id", roomId)
-          .eq("action_id", actionId)
-          .maybeSingle();
-        if (priorAction) {
-          if (priorAction.user_id !== uid) {
-            return errorResponse("الحركة دي تخص لاعب تاني", "forbidden", 403);
-          }
-          return jsonResponse({ ...(priorAction.result as Record<string, unknown>), applied: false, alreadyApplied: true });
+        if (ctx.alreadyApplied) {
+          return jsonResponse({
+            ...(ctx.priorResult as Record<string, unknown>),
+            applied: false,
+            alreadyApplied: true,
+          });
         }
 
         const room = ctx.room;
@@ -425,14 +460,14 @@ Deno.serve(async (req: Request) => {
 
         const messages: Array<{ text: string; eventType: string }> = [
           {
-            text: `عاش! ${actorName} نزّل جوز بإيده 🎯`,
+            text: `عاش! ${actorName} نزّل جوز بإيده`,
             eventType: "pair_matched",
           },
         ];
         for (const esc of nextRound.lastMove?.finishedPlayerIds ?? []) {
           const escName = players.find((p) => p.uid === esc)?.nickname ?? "لاعب";
           messages.push({
-            text: `${escName} صفّى ورقه وفلت من الشايب! 🏃‍♂️✨`,
+            text: `${escName} صفّى ورقه وفلت من الشايب!`,
             eventType: "player_escaped",
           });
         }
@@ -442,7 +477,7 @@ Deno.serve(async (req: Request) => {
         ) {
           const firstName = players.find((p) => p.uid === nextRound.currentPlayerId)?.nickname ?? "لاعب";
           messages.push({
-            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب 🃏`,
+            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب`,
             eventType: "draw_phase_started",
           });
         }
@@ -484,7 +519,12 @@ Deno.serve(async (req: Request) => {
           },
         });
         if (commitErr) throw commitErr;
-        return jsonResponse(commitRes);
+        emitPublicRoundBroadcast(roomId, pub);
+        return jsonResponse({
+          ...(commitRes as Record<string, unknown>),
+          publicRound: pub,
+          ownHand: nextRound.hands[uid] ?? [],
+        });
       }
 
       // ----------------------------------------------------------------------
@@ -502,22 +542,17 @@ Deno.serve(async (req: Request) => {
           return errorResponse("إصدار الدور غير صالح", "invalid_argument", 400);
         }
 
-        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_context", {
-          p: { roomId, uid },
+        const { data: ctx, error: ctxErr } = await adminClient.rpc("rpc_get_game_action_context", {
+          p: { roomId, uid, actionId },
         });
         if (ctxErr) throw ctxErr;
 
-        const { data: priorAction } = await adminClient
-          .from("game_actions")
-          .select("user_id, result")
-          .eq("room_id", roomId)
-          .eq("action_id", actionId)
-          .maybeSingle();
-        if (priorAction) {
-          if (priorAction.user_id !== uid) {
-            return errorResponse("الحركة دي تخص لاعب تاني", "forbidden", 403);
-          }
-          return jsonResponse({ ...(priorAction.result as Record<string, unknown>), applied: false, alreadyApplied: true });
+        if (ctx.alreadyApplied) {
+          return jsonResponse({
+            ...(ctx.priorResult as Record<string, unknown>),
+            applied: false,
+            alreadyApplied: true,
+          });
         }
 
         const room = ctx.room;
@@ -550,12 +585,12 @@ Deno.serve(async (req: Request) => {
         if (nextRound.phase === "WAITING_FOR_DRAW") {
           const firstName = players.find((p) => p.uid === nextRound.currentPlayerId)?.nickname ?? "لاعب";
           messages.push({
-            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب 🃏🔥`,
+            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب`,
             eventType: "draw_phase_started",
           });
         } else if (nextRound.status === "playing") {
           messages.push({
-            text: `${actorName} خلص تنزيل أجوازه ✅`,
+            text: `${actorName} خلص تنزيل أجوازه`,
             eventType: "initial_pairs_confirmed",
           });
         }
@@ -592,7 +627,12 @@ Deno.serve(async (req: Request) => {
           },
         });
         if (commitErr) throw commitErr;
-        return jsonResponse(commitRes);
+        emitPublicRoundBroadcast(roomId, pub);
+        return jsonResponse({
+          ...(commitRes as Record<string, unknown>),
+          publicRound: pub,
+          ownHand: nextRound.hands[uid] ?? [],
+        });
       }
 
       case "claimTurnTimeout": {
@@ -631,7 +671,7 @@ Deno.serve(async (req: Request) => {
 
         const messages: Array<{ text: string; eventType: string }> = [
           {
-            text: `وقت ${timedOutName} خلص! النظام سحب له ورقة عشوائية ⏱️`,
+            text: `وقت ${timedOutName} خلص! النظام سحب له ورقة عشوائية`,
             eventType: "turn_timeout",
           },
         ];
@@ -671,6 +711,7 @@ Deno.serve(async (req: Request) => {
           },
         });
         if (commitErr) throw commitErr;
+        emitPublicRoundBroadcast(roomId, pub);
         return jsonResponse(commitRes);
       }
 
@@ -688,14 +729,23 @@ Deno.serve(async (req: Request) => {
         if (ctxErr) throw ctxErr;
 
         const room = ctx.room;
-        const [pubSnap, handSnap, challengeSettings] = await Promise.all([
+        const [pubSnap, handSnap, challengeSettings, challengeAssignSnap] = await Promise.all([
           adminClient.from("game_states").select("public_state").eq("room_id", roomId).maybeSingle(),
           adminClient.from("player_hands").select("cards").eq("room_id", roomId).eq("user_id", uid).maybeSingle(),
           adminClient.from("rooms").select("challenge_v2_level,challenge_v2_schedule").eq("id", roomId).single(),
+          adminClient
+            .from("challenge_assignments")
+            .select("instance_id, round_number, loser_id, loser_nickname, status, redraw_count, proof_text, media_id, challenges(id, title, description, category, proof_type, estimated_duration_seconds)")
+            .eq("room_id", roomId)
+            .eq("match_number", room.matchNumber)
+            .order("assigned_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
         ]);
         if (pubSnap.error) throw pubSnap.error;
         if (handSnap.error) throw handSnap.error;
         if (challengeSettings.error) throw challengeSettings.error;
+        if (challengeAssignSnap.error) throw challengeAssignSnap.error;
 
         const challengeV2Level = challengeSettings.data?.challenge_v2_level ?? null;
         const challengeV2Schedule = challengeSettings.data?.challenge_v2_schedule ?? null;
@@ -721,16 +771,7 @@ Deno.serve(async (req: Request) => {
 
         const standings = rankMatchPlayers(players.map((p) => p.uid), scores, losses, firstFinishes);
 
-        // Latest challenge of the current match (shape matches Flutter ActiveChallengeModel)
-        const { data: ca, error: challengeError } = await adminClient
-          .from("challenge_assignments")
-          .select("instance_id, round_number, loser_id, loser_nickname, status, redraw_count, proof_text, media_id, challenges(id, title, description, category, proof_type, estimated_duration_seconds)")
-          .eq("room_id", roomId)
-          .eq("match_number", room.matchNumber)
-          .order("assigned_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (challengeError) throw challengeError;
+        const ca = challengeAssignSnap.data;
         // deno-lint-ignore no-explicit-any
         const ch: any = ca ? (Array.isArray(ca.challenges) ? ca.challenges[0] : ca.challenges) : null;
         const activeChallenge = ca && ch
@@ -841,11 +882,16 @@ Deno.serve(async (req: Request) => {
           },
         });
         if (commitErr) throw commitErr;
-        return jsonResponse(commitRes);
+        emitPublicRoundBroadcast(roomId, pub);
+        return jsonResponse({
+          ...(commitRes as Record<string, unknown>),
+          publicRound: pub,
+          ownHand: round.hands[uid] ?? [],
+        });
       }
 
       // ----------------------------------------------------------------------
-      // 10. assignChallenge
+      // 10. assignChallenge & challengeV2
       // ----------------------------------------------------------------------
       case "challengeV2": {
         const { data, error } = await adminClient.rpc("rpc_challenge_v2", {

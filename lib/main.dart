@@ -3,9 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
+import 'core/music/qada_music_controller.dart';
 import 'features/chat/presentation/room_chat_sheet.dart';
 import 'features/game/application/game_controller.dart';
 import 'features/game/application/game_visual_theme_provider.dart';
+import 'features/game/domain/bot_behavior.dart';
 import 'features/game/presentation/game_table_screen.dart';
 import 'features/home/presentation/home_screen.dart';
 import 'features/lobby/presentation/lobby_screen.dart';
@@ -68,6 +70,7 @@ class ElShayebOnlineApp extends ConsumerStatefulWidget {
 class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
   late AppRouteStage _stage;
   bool _guidedPractice = false;
+  late final AppLifecycleListener _lifecycleListener;
 
   @override
   void initState() {
@@ -78,23 +81,96 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
             ? AppRouteStage.home
             : AppRouteStage.onboarding)
         : AppRouteStage.splash;
+    _lifecycleListener = AppLifecycleListener(
+      onPause: () => ref
+          .read(qadaMusicProvider.notifier)
+          .handleAppLifecycle(AppLifecycleState.paused),
+      onHide: () => ref
+          .read(qadaMusicProvider.notifier)
+          .handleAppLifecycle(AppLifecycleState.hidden),
+      onResume: () => ref
+          .read(qadaMusicProvider.notifier)
+          .handleAppLifecycle(AppLifecycleState.resumed),
+    );
     Future.microtask(() {
       ref.read(playerProfileProvider.notifier).loadSavedPreferences();
       ref.read(gameVisualThemeProvider.notifier).loadSavedTheme();
+      ref.read(qadaMusicProvider.notifier).loadPreferences();
     });
   }
 
-  Future<void> _startPractice({bool guided = false}) async {
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openPracticeSetup(BuildContext pageContext) async {
+    var difficulty = BotDifficulty.medium;
+    var players = 4;
+    final setup = await showModalBottomSheet<(BotDifficulty, int)>(
+      context: pageContext,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('تمرّن مع الكمبيوتر',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              const Text('مستوى الكمبيوتر'),
+              Wrap(spacing: 8, children: [
+                for (final level in BotDifficulty.values)
+                  ChoiceChip(
+                      label: Text(level.label),
+                      selected: difficulty == level,
+                      onSelected: (_) => update(() => difficulty = level)),
+              ]),
+              const SizedBox(height: 10),
+              const Text('عدد اللاعبين معاك'),
+              Wrap(spacing: 8, children: [
+                for (final seats in [2, 3, 4, 5, 6])
+                  ChoiceChip(
+                      label: Text('$seats'),
+                      selected: players == seats,
+                      onSelected: (_) => update(() => players = seats)),
+              ]),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, (difficulty, players)),
+                child: const Text('ادخل قعدة التدريب'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (setup != null && mounted) {
+      await _startPractice(difficulty: setup.$1, players: setup.$2);
+    }
+  }
+
+  Future<void> _startPractice({
+    bool guided = false,
+    BotDifficulty difficulty = BotDifficulty.medium,
+    int players = 4,
+  }) async {
     final profile = ref.read(playerProfileProvider);
     final room = await ref.read(activeGameSessionProvider.notifier).createRoom(
           title: 'قعدة ${profile.nickname}',
-          maxPlayers: guided ? 2 : 4,
+          maxPlayers: guided ? 2 : players,
           totalRounds: guided ? 1 : 5,
           direction: 'clockwise',
           visibility: 'private',
           challengeMode: guided ? 'disabled' : 'every_round',
           turnTimerSeconds: guided ? 0 : 45,
           localPracticeMode: true,
+          botDifficulty: difficulty,
         );
     if (room != null && mounted) {
       setState(() {
@@ -250,7 +326,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
           onJoinByCode: () => setState(() => _stage = AppRouteStage.joinByCode),
           onBrowsePublicRooms: () =>
               setState(() => _stage = AppRouteStage.publicRooms),
-          onStartQuickPractice: _startPractice,
+          onStartQuickPractice: () => _openPracticeSetup(context),
           onOpenHowToPlay: () =>
               setState(() => _stage = AppRouteStage.howToPlay),
           onOpenChallenges: () =>

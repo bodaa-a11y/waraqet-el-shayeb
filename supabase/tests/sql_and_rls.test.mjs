@@ -954,4 +954,104 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
     assert.equal(repeatedCustom.rows.length, 0);
 
   });
+
+  test("Migration 13: single-trip action context, set-based commit & RLS-enforced rpc_get_room_bundle", async () => {
+    const engine = await import("../functions/_shared/engine/index.ts");
+    const createRes = await db.query(`select public.rpc_create_room($1) as val`, [
+      JSON.stringify({
+        uid: userA,
+        nickname: "المعلم أ",
+        avatarId: "avatar_1",
+        code: "M13RLS",
+        title: "قعدة السرعة",
+        maxPlayers: 2,
+        totalRounds: 1,
+        challengeMode: "disabled",
+        visibility: "private",
+      }),
+    ]);
+    const roomId = createRes.rows[0].val.roomId;
+
+    await db.query(`select public.rpc_join_room($1)`, [
+      JSON.stringify({ uid: userB, code: "M13RLS", nickname: "اللاعب ب", avatarId: "avatar_2" }),
+    ]);
+    await db.query(`select public.rpc_set_ready($1)`, [
+      JSON.stringify({ uid: userB, roomId, ready: true }),
+    ]);
+
+    const playerOrder = [userA, userB];
+    const r0 = engine.makeRound(playerOrder, { roundNumber: 1, direction: "clockwise" });
+    await db.query(`select public.rpc_commit_round($1)`, [
+      JSON.stringify({
+        uid: userA,
+        roomId,
+        actionType: "start_game",
+        actionId: "m13_start_01",
+        playerOrder,
+        expectedRoundVersion: null,
+        round: {
+          roundId: r0.id,
+          roundNumber: 1,
+          version: r0.version,
+          status: r0.status,
+          publicState: engine.publicView(r0),
+          secretState: r0,
+          hands: r0.hands,
+        },
+        newDiscards: [],
+        messages: [],
+        completion: null,
+        result: { ok: true, roundId: r0.id, version: r0.version },
+      }),
+    ]);
+
+    // 1. Fresh actionId returns alreadyApplied: false + full secret context
+    const ctxFresh = await db.query(`select public.rpc_get_game_action_context($1) as val`, [
+      JSON.stringify({ roomId, uid: userA, actionId: "m13_dp_new" }),
+    ]);
+    assert.equal(ctxFresh.rows[0].val.alreadyApplied, false);
+    assert.equal(ctxFresh.rows[0].val.secret.id, r0.id);
+
+    // 2. Previously committed actionId short-circuits idempotently
+    const ctxDup = await db.query(`select public.rpc_get_game_action_context($1) as val`, [
+      JSON.stringify({ roomId, uid: userA, actionId: "m13_start_01" }),
+    ]);
+    assert.equal(ctxDup.rows[0].val.alreadyApplied, true);
+    assert.equal(ctxDup.rows[0].val.priorResult.roundId, r0.id);
+
+    // 3. Another player reusing userA's actionId is rejected
+    await assert.rejects(
+      () => db.query(`select public.rpc_get_game_action_context($1)`, [
+        JSON.stringify({ roomId, uid: userB, actionId: "m13_start_01" }),
+      ]),
+      /الحركة دي تخص لاعب تاني/,
+    );
+
+    // 4. rpc_get_room_bundle under userA's authenticated RLS sees only userA's cards
+    await db.exec(`set role authenticated; set "request.jwt.claim.sub" = '${userA}';`);
+    try {
+      const bRes = await db.query(`select public.rpc_get_room_bundle($1) as val`, [roomId]);
+      const bundle = bRes.rows[0].val;
+      assert.ok(bundle);
+      assert.equal(bundle.code, "M13RLS");
+      assert.equal(bundle.ownHand.length, r0.hands[userA].length);
+      assert.deepEqual(
+        bundle.ownHand.map((c) => c.id),
+        r0.hands[userA].map((c) => c.id),
+      );
+      assert.equal(bundle.handVersion, 0);
+      assert.equal(bundle.publicRound.phase, "RESOLVING_INITIAL_PAIRS");
+    } finally {
+      await db.exec(`reset role; reset "request.jwt.claim.sub";`);
+    }
+
+    // 5. Non-member userC receives null from rpc_get_room_bundle
+    await db.exec(`set role authenticated; set "request.jwt.claim.sub" = '${userC}';`);
+    try {
+      const cRes = await db.query(`select public.rpc_get_room_bundle($1) as val`, [roomId]);
+      assert.equal(cRes.rows[0].val, null);
+    } finally {
+      await db.exec(`reset role; reset "request.jwt.claim.sub";`);
+    }
+  });
 });
