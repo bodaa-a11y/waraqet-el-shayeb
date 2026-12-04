@@ -1,3 +1,4 @@
+import '../../challenges/domain/challenge_v2.dart';
 import '../../challenges/domain/challenge_model.dart';
 
 class PlayerProfile {
@@ -152,6 +153,8 @@ class RoomStateModel {
     required this.losses,
     required this.firstFinishes,
     this.activeChallenge,
+    this.challengeV2Level,
+    this.challengeV2,
   });
 
   factory RoomStateModel.fromMap(String roomId, Map<String, dynamic> map) {
@@ -181,7 +184,11 @@ class RoomStateModel {
       maxPlayers: (map['maxPlayers'] as num?)?.toInt() ?? 4,
       totalRounds: (map['totalRounds'] as num?)?.toInt() ?? 5,
       direction: (map['direction'] ?? 'clockwise').toString(),
-      challengeMode: (map['challengeMode'] ?? 'every_round').toString(),
+      challengeMode:
+          (map['challengeV2Schedule'] ?? map['challengeMode'] ?? 'every_round')
+              .toString(),
+      challengeV2Level: map['challengeV2Level'] as String?,
+      challengeV2: ChallengeOfferV2.tryParse(map['challengeV2']),
       turnTimerSeconds: (map['turnTimerSeconds'] as num?)?.toInt() ?? 45,
       status: (map['status'] ?? 'waiting').toString(),
       roundNumber: (map['roundNumber'] as num?)?.toInt() ?? 0,
@@ -213,6 +220,8 @@ class RoomStateModel {
   final Map<String, int> losses;
   final Map<String, int> firstFinishes;
   final ActiveChallengeModel? activeChallenge;
+  final String? challengeV2Level;
+  final ChallengeOfferV2? challengeV2;
 
   String nicknameOf(String? uid) {
     if (uid == null) return 'لاعب';

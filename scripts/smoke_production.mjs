@@ -51,8 +51,8 @@ function subscribe(session, roomId, filters = [['chat_messages', 'INSERT']]) {
       payload: {
         access_token: session.token,
         config: { broadcast: { self: false }, presence: { enabled: false },
-          postgres_changes: filters.map(([table, event]) => ({ event, schema: 'public',
-            table, filter: 'room_id=eq.' + roomId })) },
+          postgres_changes: filters.map(([table, event, column = 'room_id']) => ({ event, schema: 'public',
+            table, filter: column + '=eq.' + roomId })) },
       },
     })), { once: true });
     socket.addEventListener('message', ({ data }) => {
@@ -101,6 +101,7 @@ function findPair(cards) {
 }
 
 const realtimeOnly = process.argv.includes('--realtime-only');
+const challengeV2 = process.argv.includes('--challenge-v2');
 const filter = process.argv.slice(2).find((argument) => /^--seats=[2-6]$/.test(argument));
 const sizes = realtimeOnly ? [2] : filter ? [Number(filter.at(-1))] : [2, 3, 4, 5, 6];
 const guestCount = Math.max(...sizes);
@@ -117,7 +118,11 @@ async function exerciseRoom(seats) {
   const rounds = seats === 2 ? 5 : 1;
   const { roomId, code } = await game(host, 'createRoom', {
     nickname: host.nickname, title: 'QA ' + runId + ' ' + seats,
-    maxPlayers: seats, totalRounds: rounds, challengeMode: 'disabled',
+    maxPlayers: seats, totalRounds: rounds, challengeMode: challengeV2 ? 'every_round' : 'disabled',
+    ...(challengeV2 && {
+      challengeLevel: 'awkward',
+      customChallenges: [{ title: 'إذاعة القعدة', description: 'اعمل نشرة أخبار عن ورق اللعب.', seconds: 15 }],
+    }),
     direction: seats % 2 === 0 ? 'clockwise' : 'counterclockwise',
     visibility: 'private', turnTimerSeconds: 0,
   });
@@ -182,6 +187,7 @@ async function exerciseRoom(seats) {
     }
   }
 
+  const usedChallenges = new Set();
   let actions = 0;
   for (let roundNumber = 1; roundNumber <= rounds; roundNumber++) {
     const dealt = await Promise.all(players.map(state));
@@ -220,6 +226,51 @@ async function exerciseRoom(seats) {
     assert.equal(points, roundNumber * seats * (seats - 1) / 2);
     assert.equal(snapshot.room.status, roundNumber === rounds ? 'finished' : 'round_results');
     console.log(`Production room ${seats} seats: round ${roundNumber}/${rounds} finished, cumulative score ${points}.`);
+    if (challengeV2) {
+      const loser = players.find((player) => player.uid === snapshot.publicRound.loserId);
+      const otherPlayers = players.filter((player) => player.uid !== loser.uid);
+      const [other] = otherPlayers;
+      const action = (session, op, revision, options) =>
+        game(session, 'challengeV2', { roomId, op, revision, ...options });
+      const closed = (await state(loser)).challengeV2;
+      assert.equal(closed.status, 'offered');
+      assert.equal(closed.mine, true);
+      assert.equal(closed.challenge, null);
+      assert.equal(closed.slots, undefined);
+      assert.equal((await state(other)).challengeV2.mine, false);
+      await assert.rejects(action(other, 'choose', closed.revision, { slot: 0 }), /HTTP 403/);
+      const connection = roundNumber === 1 ? subscribe(other, roomId, [['rooms', 'UPDATE', 'id']]) : null;
+      try {
+        if (connection) await connection.ready;
+        const fresh = await action(loser, 'redraw', closed.revision);
+        assert.notEqual(fresh.revision, closed.revision);
+        const revealed = await action(loser, 'choose', fresh.revision, { slot: 1 });
+        assert.equal(revealed.status, 'revealed');
+        assert.equal(revealed.pickedSlot, 1);
+        assert.ok(revealed.challenge?.description);
+        assert.ok(!usedChallenges.has(revealed.challenge.id));
+        usedChallenges.add(revealed.challenge.id);
+        if (connection) await waitForRealtime(connection, (event) => event.id === roomId, 'challenge room update');
+        assert.deepEqual((await state(other)).challengeV2.challenge, revealed.challenge);
+        if (roundNumber === 2) {
+          assert.equal((await action(loser, 'skip', fresh.revision)).status, 'skipped');
+        } else {
+          const clock = await action(loser, 'timer', fresh.revision);
+          assert.ok(Date.parse(clock.deadline) > Date.now());
+          assert.equal((await action(loser, 'submit', fresh.revision)).status, 'voting');
+          for (const voter of otherPlayers) {
+            await action(voter, 'vote', fresh.revision, { approved: voter === other });
+          }
+          const result = (await state(loser)).challengeV2;
+          assert.equal(result.status, 'completed');
+          assert.equal(result.votesFor, 1);
+          assert.equal(result.votesAgainst, otherPlayers.length - 1);
+        }
+      } finally {
+        connection?.socket.close();
+      }
+      console.log(`Production Challenge V2: verified round ${roundNumber}/${rounds} for ${seats} players.`);
+    }
     if (roundNumber < rounds) await game(host, 'advanceToNextRound', { roomId });
   }
 }

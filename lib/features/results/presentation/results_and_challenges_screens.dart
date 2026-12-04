@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../theme/cafe_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../game/application/game_visual_theme_provider.dart';
 import '../../game/domain/game_visual_theme.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../theme/shayeb_theme.dart';
-import '../../challenges/domain/challenge_model.dart';
+import '../../challenges/domain/challenge_v2.dart';
+import '../../challenges/presentation/challenge_v2_panel.dart';
 import '../../game/animations/challenge_reveal_animation.dart';
 import '../../game/animations/defeat_animation.dart';
 import '../../game/animations/game_animation_coordinator.dart';
@@ -37,43 +37,6 @@ class _ResultsAndChallengeScreenState
     extends ConsumerState<ResultsAndChallengeScreen> {
   final TextEditingController _proofController = TextEditingController();
   bool _showEvidenceField = false;
-  bool _isRecordingVoiceMock = false;
-  bool _hasRecordedVoiceClip = false;
-  bool _isUploadingEvidenceImage = false;
-  String? _uploadedMediaId;
-  String? _uploadedMediaChallengeId;
-
-  Future<void> _pickAndUploadChallengeImage(String challengeInstanceId) async {
-    if (_isUploadingEvidenceImage) return;
-    setState(() => _isUploadingEvidenceImage = true);
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1280,
-        maxHeight: 1280,
-        imageQuality: 82,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      final mime = ActiveGameSessionController.inferImageMimeType(picked.name);
-      final mediaId =
-          await ref.read(activeGameSessionProvider.notifier).uploadRoomImage(
-                bytes: bytes,
-                fileName: picked.name,
-                contentType: mime,
-                challengeInstanceId: challengeInstanceId,
-              );
-      if (mediaId != null && mounted) {
-        setState(() {
-          _uploadedMediaId = mediaId;
-          _uploadedMediaChallengeId = challengeInstanceId;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _isUploadingEvidenceImage = false);
-    }
-  }
-
   @override
   void dispose() {
     _proofController.dispose();
@@ -99,7 +62,16 @@ class _ResultsAndChallengeScreenState
         pub?.finishOrder ?? room.players.map((p) => p.uid).toList();
     final roundPts = ShayebDartRulesEngine.roundPoints(finishOrder);
     final standings = MatchStandingRow.computeFromRoom(room);
-    final challenge = room.activeChallenge;
+    final challenge =
+        room.challengeV2Level == null ? room.activeChallenge : null;
+    final offer = room.challengeV2;
+    final roundWinner =
+        finishOrder.isEmpty ? null : room.nicknameOf(finishOrder.first);
+    final roundResult = [
+      'الجولة ${room.roundNumber} من ${room.totalRounds}',
+      if (roundWinner != null) 'الفايز $roundWinner',
+      'الشايب مع $loserName',
+    ].join(' • ');
     final quality = GameEffectsQuality.fromKey(
       profile.effectsQualityKey,
       reducedMotion: profile.reducedMotion,
@@ -153,6 +125,32 @@ class _ResultsAndChallengeScreenState
                         isLocalPlayerLoser: loserId == profile.uid,
                       ),
 
+                      if (offer != null) ...[
+                        ChallengeV2Panel(
+                          key: ValueKey(
+                              'challenge-v2-${room.roomId}-${offer.round}'),
+                          offer: offer,
+                          loserName: room.nicknameOf(offer.loserId),
+                          roundResult: roundResult,
+                          reducedMotion: profile.reducedMotion,
+                          onAction: (operation, revision,
+                              {slot, approved}) async {
+                            final bridge = ref
+                                .read(activeGameSessionProvider.notifier)
+                                .bridge;
+                            final result = await bridge.challengeV2(
+                              roomId: room.roomId,
+                              op: operation,
+                              revision: revision,
+                              slot: slot,
+                              approved: approved,
+                            );
+                            return ChallengeOfferV2.tryParse(result);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
                       // 4-Stage Cinematic King of Hearts (K♥) Reveal Banner (Section 8)
                       CinematicKingRevealBanner(
                         key: ValueKey('king_cinematic_${room.roundNumber}'),
@@ -167,7 +165,7 @@ class _ResultsAndChallengeScreenState
                       ),
                       const SizedBox(height: 16),
 
-                      // Animated Challenge Reveal Card ("الحكم" — Section 14)
+                      // Existing rooms keep their assigned challenge.
                       if (challenge != null) ...[
                         ChallengeRevealAnimation(
                           challengeInstance: challenge,
@@ -258,80 +256,6 @@ class _ResultsAndChallengeScreenState
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: [
-                                          if (session.isOnlineFirebase)
-                                            OutlinedButton.icon(
-                                              onPressed:
-                                                  _isUploadingEvidenceImage
-                                                      ? null
-                                                      : () =>
-                                                          _pickAndUploadChallengeImage(
-                                                            challenge
-                                                                .instanceId,
-                                                          ),
-                                              icon: _isUploadingEvidenceImage
-                                                  ? const SizedBox(
-                                                      width: 16,
-                                                      height: 16,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
-                                                    )
-                                                  : const Icon(
-                                                      Icons
-                                                          .photo_camera_back_outlined,
-                                                      color: ShayebColors
-                                                          .goldenAccent,
-                                                    ),
-                                              label: Text(
-                                                _isUploadingEvidenceImage
-                                                    ? 'جاري رفع الصورة...'
-                                                    : ((_uploadedMediaId !=
-                                                                null &&
-                                                            _uploadedMediaChallengeId ==
-                                                                challenge
-                                                                    .instanceId)
-                                                        ? 'تم إرفاق صورة الإثبات '
-                                                        : 'ارفق صورة إثبات '),
-                                              ),
-                                            )
-                                          else
-                                            OutlinedButton.icon(
-                                              onPressed: () {
-                                                setState(() {
-                                                  if (_isRecordingVoiceMock) {
-                                                    _isRecordingVoiceMock =
-                                                        false;
-                                                    _hasRecordedVoiceClip =
-                                                        true;
-                                                  } else {
-                                                    _isRecordingVoiceMock =
-                                                        true;
-                                                  }
-                                                });
-                                              },
-                                              icon: Icon(
-                                                _isRecordingVoiceMock
-                                                    ? Icons.stop_circle_rounded
-                                                    : Icons.mic_rounded,
-                                                color: _isRecordingVoiceMock
-                                                    ? ShayebColors.richRed
-                                                    : ShayebColors.goldenAccent,
-                                              ),
-                                              label: Text(
-                                                _isRecordingVoiceMock
-                                                    ? 'إيقاف التسجيل التجريبي'
-                                                    : (_hasRecordedVoiceClip
-                                                        ? 'تم تسجيل مقطع صوتي '
-                                                        : 'تسجيل تجريبي (وضع التدريب)'),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
                                       const SizedBox(height: 10),
                                     ] else
                                       Align(
@@ -353,11 +277,6 @@ class _ResultsAndChallengeScreenState
                                           onPressed: () {
                                             final proof =
                                                 _proofController.text.trim();
-                                            final mediaProofId =
-                                                _uploadedMediaChallengeId ==
-                                                        challenge.instanceId
-                                                    ? _uploadedMediaId
-                                                    : null;
                                             ref
                                                 .read(
                                                   activeGameSessionProvider
@@ -365,13 +284,9 @@ class _ResultsAndChallengeScreenState
                                                 )
                                                 .handleChallengeAction(
                                                   action: 'complete',
-                                                  proofText: proof.isNotEmpty
-                                                      ? proof
-                                                      : (!session.isOnlineFirebase &&
-                                                              _hasRecordedVoiceClip
-                                                          ? ' [مقطع صوتي لتنفيذ الحكم]'
-                                                          : null),
-                                                  proofMediaId: mediaProofId,
+                                                  proofText: proof.isEmpty
+                                                      ? null
+                                                      : proof,
                                                 );
                                           },
                                           icon: const Icon(
@@ -732,86 +647,100 @@ class HowToPlayScreen extends StatelessWidget {
   }
 }
 
-class ChallengesLibraryScreen extends StatelessWidget {
+class ChallengesLibraryScreen extends StatefulWidget {
   const ChallengesLibraryScreen({super.key, required this.onBack});
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
-            onPressed: onBack,
+  State<ChallengesLibraryScreen> createState() =>
+      _ChallengesLibraryScreenState();
+}
+
+class _ChallengesLibraryScreenState extends State<ChallengesLibraryScreen> {
+  Future<List<ChallengePromptV2>> _catalog = ChallengePromptV2.loadCatalog();
+  String _level = 'fun';
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: ArtAction(
+                label: 'رجوع', art: CafeArt.back, onTap: widget.onBack),
+            title: const Text(ArEgStrings.challengesLibrary),
           ),
-          title: const Text(ArEgStrings.challengesLibrary),
-        ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: kEgyptianChallengesCatalog.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final ch = kEgyptianChallengesCatalog[index];
-                return Card(
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: ShayebColors.warmWoodBrown,
-                      child: Text(
-                        '${index + 1}',
-                        style: const TextStyle(
-                          color: ShayebColors.goldenAccent,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    title: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            ch.title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: ShayebColors.goldenAccent,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Column(
+                  children: [
+                    const CafeImage(CafeArt.challengeDeal, size: 88),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          for (final entry in challengeLevels.entries)
+                            ChoiceChip(
+                              label: Text(entry.value),
+                              selected: _level == entry.key,
+                              onSelected: (_) =>
+                                  setState(() => _level = entry.key),
                             ),
-                          ),
-                        ),
-                        Text(
-                          ch.categoryArabic,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: ShayebColors.softGold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        ch.description,
-                        style: const TextStyle(
-                          color: ShayebColors.cream,
-                          height: 1.4,
-                        ),
+                        ],
                       ),
                     ),
-                  ),
-                );
-              },
+                    Expanded(
+                      child: FutureBuilder<List<ChallengePromptV2>>(
+                        future: _catalog,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return Center(
+                                child: TextButton(
+                              onPressed: () => setState(() =>
+                                  _catalog = ChallengePromptV2.loadCatalog()),
+                              child:
+                                  const Text('تعذّر تحميل الأحكام، جرّب تاني'),
+                            ));
+                          }
+                          final prompts = snapshot.data
+                              ?.where((item) => item.level == _level)
+                              .toList();
+                          if (prompts == null) {
+                            return const Center(
+                                child: CircularProgressIndicator());
+                          }
+                          return ListView.separated(
+                            key: ValueKey(_level),
+                            padding: const EdgeInsets.all(16),
+                            itemCount: prompts.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final prompt = prompts[index];
+                              return Card(
+                                child: ListTile(
+                                  leading:
+                                      const CafeImage(CafeArt.cards, size: 36),
+                                  title: Text(prompt.title),
+                                  subtitle: Text(
+                                      '${prompt.categoryLabel}\n${prompt.description}'),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class SettingsScreen extends ConsumerWidget {

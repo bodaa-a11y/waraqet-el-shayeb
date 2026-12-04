@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Rebuilt online room challenges with 150 Egyptian prompts, three difficulties, and a private per-match deck. The room host can add up to 12 custom prompts.
+- Each eligible round offers the losing player three face-down cards. Choosing one reveals it for the room. The player can replace the cards twice or skip the challenge.
+- Added a synchronized timer and voting, custom vector artwork, and branded sharing through the system share sheet. Voice and video capture stay in temporary device storage and sharing requires an explicit consent step.
+
 ## 1.2.0
 
 - Integrated the new burgundy, copper, cream and walnut identity into the standard Flutter entry point. Home actions open the existing online room, join, lobby, rules, challenges and account routes.

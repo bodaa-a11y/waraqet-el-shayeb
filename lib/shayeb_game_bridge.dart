@@ -79,6 +79,8 @@ class ShayebGameBridge {
     String direction = 'clockwise',
     String visibility = 'private',
     String challengeMode = 'every_round',
+    String? challengeLevel,
+    List<Map<String, dynamic>> customChallenges = const [],
     int turnTimerSeconds = 45,
   }) async {
     await ensureAnonymousLogin();
@@ -91,6 +93,8 @@ class ShayebGameBridge {
       'direction': direction,
       'visibility': visibility,
       'challengeMode': challengeMode,
+      if (challengeLevel != null) 'challengeLevel': challengeLevel,
+      if (customChallenges.isNotEmpty) 'customChallenges': customChallenges,
       'turnTimerSeconds': turnTimerSeconds,
     });
     return res;
@@ -262,6 +266,21 @@ class ShayebGameBridge {
   // ---------------------------------------------------------------------------
   // 10, 11, 12. Challenges
   // ---------------------------------------------------------------------------
+  Future<Map<String, dynamic>> challengeV2({
+    required String roomId,
+    required String op,
+    required String revision,
+    int? slot,
+    bool? approved,
+  }) =>
+      _invokeGame('challengeV2', {
+        'roomId': roomId,
+        'op': op,
+        'revision': revision,
+        if (slot != null) 'slot': slot,
+        if (approved != null) 'approved': approved,
+      });
+
   Future<Map<String, dynamic>> assignChallenge(String roomId) async {
     return await _invokeGame('assignChallenge', {'roomId': roomId});
   }
