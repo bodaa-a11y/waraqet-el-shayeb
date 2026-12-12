@@ -17,3 +17,6 @@ verify_jwt = true
 # and authenticates cleanupExpired cron calls via x-cron-secret (CLEANUP_CRON_SECRET).
 [functions.media]
 verify_jwt = false
+
+[functions.basra]
+verify_jwt = true

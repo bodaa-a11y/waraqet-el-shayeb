@@ -55,7 +55,13 @@ Deno.serve(async (req: Request) => {
       .eq("id", roomId)
       .maybeSingle();
     if (roomErr) throw roomErr;
-    if (!room) return errorResponse("القعدة دي مش موجودة", "not_found", 404);
+    let basra = false;
+    if (!room && action === "getToken") {
+      const { data, error } = await admin.rpc("rpc_basra_voice", {p: {roomId, actor: uid}});
+      if (error) throw error;
+      basra = data === true;
+    }
+    if (!room && !basra) return errorResponse("القعدة دي مش موجودة", "not_found", 404);
 
     const { data: member, error: memberErr } = await admin
       .from("room_players")
@@ -64,13 +70,13 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", uid)
       .maybeSingle();
     if (memberErr) throw memberErr;
-    if (!member) {
+    if (!member && !basra) {
       return errorResponse("إنت مش عضو في القعدة دي", "forbidden", 403);
     }
 
     switch (action) {
       case "getToken": {
-        if (!room.voice_enabled) {
+        if (!basra && !room?.voice_enabled) {
           return errorResponse("صاحب القعدة قفل الصوت", "voice_disabled", 403);
         }
         const appId = Deno.env.get("AGORA_APP_ID");
@@ -120,7 +126,7 @@ Deno.serve(async (req: Request) => {
       }
 
       case "setVoiceEnabled": {
-        if (room.host_id !== uid) {
+        if (room?.host_id !== uid) {
           return errorResponse("صاحب القعدة بس يقدر يتحكم في الصوت", "forbidden", 403);
         }
         const enabled = body.enabled === true;
@@ -133,7 +139,7 @@ Deno.serve(async (req: Request) => {
       }
 
       case "getRoomVoice": {
-        return jsonResponse({ voiceEnabled: room.voice_enabled === true });
+        return jsonResponse({ voiceEnabled: room?.voice_enabled === true });
       }
 
       case "block":

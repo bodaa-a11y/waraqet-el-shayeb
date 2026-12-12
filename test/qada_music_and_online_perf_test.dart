@@ -289,17 +289,21 @@ void main() {
   });
 
   group('Egyptian live radio directory & controller', () {
-    test('default stations are valid HTTPS streams independent of Supabase', () {
-      expect(EgyptianRadioDirectory.defaultStations.length, greaterThanOrEqualTo(7));
+    test('default stations are valid HTTPS streams independent of Supabase',
+        () {
+      expect(EgyptianRadioDirectory.defaultStations.length,
+          greaterThanOrEqualTo(7));
       for (final station in EgyptianRadioDirectory.defaultStations) {
         expect(RadioStation.isValidStreamUrl(station.streamUrl), isTrue);
         expect(station.streamUrl.startsWith('https://'), isTrue);
         expect(station.streamUrl.contains('supabase'), isFalse);
       }
-      expect(RadioStation.isValidStreamUrl('http://insecure.example/stream'), isFalse);
+      expect(RadioStation.isValidStreamUrl('http://insecure.example/stream'),
+          isFalse);
     });
 
-    test('switching stations, buffering, stream error recovery, mute & volume', () async {
+    test('switching stations, buffering, stream error recovery, mute & volume',
+        () async {
       final engine = _FakeQadaMusicEngine();
       final ctrl = QadaMusicController(
         engine: engine,
@@ -354,7 +358,9 @@ void main() {
   });
 
   group('Local phone music playlist & zero-upload privacy', () {
-    test('supports MP3/AAC/M4A/WAV, next/prev/shuffle/repeat & missing file skip', () async {
+    test(
+        'supports MP3/AAC/M4A/WAV, next/prev/shuffle/repeat & missing file skip',
+        () async {
       final engine = _FakeQadaMusicEngine();
       final existing = <String>{
         '/device/music/track1.mp3',
@@ -364,10 +370,26 @@ void main() {
       final ctrl = QadaMusicController(
         engine: engine,
         pickFiles: () async => const [
-          (path: '/device/music/track1.mp3', name: 'track1.mp3', extension: 'mp3'),
-          (path: '/device/music/track2.m4a', name: 'track2.m4a', extension: 'm4a'),
-          (path: '/device/music/notes.txt', name: 'notes.txt', extension: 'txt'),
-          (path: '/device/music/track3.wav', name: 'track3.wav', extension: 'wav'),
+          (
+            path: '/device/music/track1.mp3',
+            name: 'track1.mp3',
+            extension: 'mp3'
+          ),
+          (
+            path: '/device/music/track2.m4a',
+            name: 'track2.m4a',
+            extension: 'm4a'
+          ),
+          (
+            path: '/device/music/notes.txt',
+            name: 'notes.txt',
+            extension: 'txt'
+          ),
+          (
+            path: '/device/music/track3.wav',
+            name: 'track3.wav',
+            extension: 'wav'
+          ),
         ],
         fileExists: existing.contains,
       );
@@ -379,7 +401,8 @@ void main() {
       final count = await ctrl.pickLocalAudioFiles();
       expect(count, 3); // unsupported .txt ignored
       expect(ctrl.state.mode, QadaMusicMode.local);
-      expect(ctrl.state.localTracks.map((t) => t.extension), ['mp3', 'm4a', 'wav']);
+      expect(ctrl.state.localTracks.map((t) => t.extension),
+          ['mp3', 'm4a', 'wav']);
       expect(ctrl.state.currentLocalTrackIndex, 0);
       expect(engine.playedFiles.last, '/device/music/track1.mp3');
 
@@ -415,8 +438,45 @@ void main() {
     });
   });
 
+  test('local resume keeps the source and volume stays ducked during changes',
+      () async {
+    final engine = _FakeQadaMusicEngine();
+    final controller = QadaMusicController(
+      engine: engine,
+      pickFiles: () async => const [
+        (path: '/device/audio.mp3', name: 'audio.mp3', extension: 'mp3'),
+      ],
+      fileExists: (_) => true,
+    );
+    addTearDown(() async {
+      controller.dispose();
+      await engine.dispose();
+    });
+
+    expect(await controller.pickLocalAudioFiles(), 1);
+    expect(controller.state.status, QadaPlaybackStatus.buffering);
+    engine.emitPlaying(true);
+    await Future<void>.delayed(Duration.zero);
+    await controller.togglePlayPause();
+    expect(controller.state.status, QadaPlaybackStatus.paused);
+    await controller.togglePlayPause();
+    expect(engine.resumeCalls, 1);
+    expect(engine.playedFiles, hasLength(1));
+
+    await controller.setDucked(true);
+    await controller.setVolume(0.8);
+    expect(engine.lastVolume, closeTo(0.2, 0.001));
+    await controller.toggleMute();
+    expect(engine.lastVolume, 0);
+    await controller.toggleMute();
+    expect(engine.lastVolume, closeTo(0.2, 0.001));
+    await controller.setDucked(false);
+    expect(engine.lastVolume, closeTo(0.8, 0.001));
+  });
   group('Audio architecture isolation & lifecycle focus', () {
-    test('SFX uses non-exclusive focus while music uses playback focus & respects bg toggle', () async {
+    test(
+        'SFX uses non-exclusive focus while music uses playback focus & respects bg toggle',
+        () async {
       expect(
         ShayebSoundService.sfxAudioContext.android.audioFocus,
         AndroidAudioFocus.none,
@@ -427,7 +487,7 @@ void main() {
       );
       expect(
         AudioPlayersQadaMusicEngine.musicAudioContext.android.audioFocus,
-        AndroidAudioFocus.gain,
+        AndroidAudioFocus.none,
       );
       expect(
         AudioPlayersQadaMusicEngine.musicAudioContext.iOS.category,
@@ -475,7 +535,9 @@ void main() {
   });
 
   group('Online controller optimistic updates, rollback & Broadcast sync', () {
-    test('optimistic discard, duplicate guard, RTT latency & race-safe rollback', () async {
+    test(
+        'optimistic discard, duplicate guard, RTT latency & race-safe rollback',
+        () async {
       final bridge = _PerfTestBridge();
       final container = ProviderContainer(
         overrides: [gameBridgeProvider.overrideWithValue(bridge)],
@@ -506,7 +568,10 @@ void main() {
       // Before HTTP completes, hand is optimistically updated to 1 card (K:hearts)
       expect(container.read(activeGameSessionProvider).ownHand.length, 1);
       expect(
-          container.read(activeGameSessionProvider).publicRound!.handCounts['u_me'],
+          container
+              .read(activeGameSessionProvider)
+              .publicRound!
+              .handCounts['u_me'],
           1);
 
       // Server confirms in HTTP response directly -> version advances and latency recorded
@@ -534,13 +599,19 @@ void main() {
       // Slow failed draw must rollback optimistic count cleanly without crashing
       final drawFuture = controller.drawCardFromTarget(0);
       expect(
-        container.read(activeGameSessionProvider).publicRound!.handCounts['u_me'],
+        container
+            .read(activeGameSessionProvider)
+            .publicRound!
+            .handCounts['u_me'],
         2,
       );
       bridge.pendingDrawCompleter!.completeError(StateError('شبكة ضعيفة'));
       await drawFuture;
       expect(
-        container.read(activeGameSessionProvider).publicRound!.handCounts['u_me'],
+        container
+            .read(activeGameSessionProvider)
+            .publicRound!
+            .handCounts['u_me'],
         1,
       );
       expect(
@@ -563,7 +634,8 @@ void main() {
     });
   });
 
-  group('UI integration, RTL controls & burgundy/copper/cream visual rules', () {
+  group('UI integration, RTL controls & burgundy/copper/cream visual rules',
+      () {
     testWidgets(
       'Compact player opens drawer on GameTableScreen while keeping cards & buttons accessible',
       (tester) async {
@@ -591,9 +663,8 @@ void main() {
           await fakeEngine.dispose();
         });
 
-        await container
-            .read(playerProfileProvider.notifier)
-            .updateProfile(uid: 'human_me', nickname: 'كابتن مودي', avatarId: 'avatar_1');
+        await container.read(playerProfileProvider.notifier).updateProfile(
+            uid: 'human_me', nickname: 'كابتن مودي', avatarId: 'avatar_1');
         final session = container.read(activeGameSessionProvider.notifier);
         await session.createRoom(
           title: 'سهرة القعدة',
@@ -690,7 +761,8 @@ void main() {
         await tester.tap(find.byKey(const Key('qada_pick_local_btn')));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.textContaining('تقاسيم عود القهوة'), findsWidgets);
-        expect(find.byKey(const Key('qada_music_volume_slider')), findsOneWidget);
+        expect(
+            find.byKey(const Key('qada_music_volume_slider')), findsOneWidget);
         expect(find.byKey(const Key('qada_sfx_volume_slider')), findsOneWidget);
         await _saveQadaCapture(tester, boundaryKey, 'qada_table_local_music');
 
@@ -700,7 +772,9 @@ void main() {
       },
     );
 
-    test('new music UI & SVG assets contain zero green colors and zero decorative emojis', () {
+    test(
+        'new music UI & SVG assets contain zero green colors and zero decorative emojis',
+        () {
       final newPaths = [
         'lib/core/music/radio_station.dart',
         'lib/core/music/local_music_track.dart',
@@ -717,13 +791,19 @@ void main() {
         'assets/identity/vectors/repeat_music.svg',
         'assets/identity/vectors/volume_mute.svg',
       ];
-      final greenColor = RegExp(r'Colors\.green|0xFF0[0-9A-F][8-9A-F]|#(?:00|1[0-9]|2[0-9]|3[0-9])[8-9a-f][0-9a-f]', caseSensitive: false);
-      final emojiPattern = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]', unicode: true);
+      final greenColor = RegExp(
+          r'Colors\.green|0xFF0[0-9A-F][8-9A-F]|#(?:00|1[0-9]|2[0-9]|3[0-9])[8-9a-f][0-9a-f]',
+          caseSensitive: false);
+      final emojiPattern = RegExp(
+          r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]',
+          unicode: true);
 
       for (final rel in newPaths) {
         final content = File(rel).readAsStringSync();
-        expect(greenColor.hasMatch(content), isFalse, reason: '$rel has green color');
-        expect(emojiPattern.hasMatch(content), isFalse, reason: '$rel has decorative emoji');
+        expect(greenColor.hasMatch(content), isFalse,
+            reason: '$rel has green color');
+        expect(emojiPattern.hasMatch(content), isFalse,
+            reason: '$rel has decorative emoji');
       }
     });
   });

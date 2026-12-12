@@ -26,6 +26,8 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
         if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
       end $$;
 
+      create publication supabase_realtime;
+
       create schema if not exists auth;
       create table if not exists auth.users (
         id uuid primary key,
@@ -953,6 +955,109 @@ describe("Supabase PostgreSQL Migrations, RPCs & RLS Test Suite", () => {
     );
     assert.equal(repeatedCustom.rows.length, 0);
 
+  });
+
+
+  test("Two authenticated clients discover and join both games without revealing private rooms", async () => {
+    const publication = await db.query(
+      "select tablename from pg_publication_tables where pubname='supabase_realtime' and tablename in ('open_game_rooms','basra_chat') order by tablename",
+    );
+    assert.deepEqual(publication.rows.map(row => row.tablename), ['basra_chat','open_game_rooms']);
+    const rpc = async (name, payload) =>
+      (await db.query('select public.' + name + '($1::jsonb) as val', [JSON.stringify(payload)])).rows[0].val;
+    const list = async (actor, ids) => {
+      await db.exec("set role authenticated");
+      try {
+        await db.query("select set_config('request.jwt.claim.sub',$1,false)", [actor]);
+        return (await db.query(
+          'select * from public.open_game_rooms where listed and id=any($1::uuid[]) order by game_type',
+          [ids],
+        )).rows;
+      } finally {
+        await db.exec('reset role; reset "request.jwt.claim.sub"');
+      }
+    };
+    const shayeb = await rpc('rpc_create_room', {
+      uid: userA, code: 'DIRS22', nickname: 'معلم القهوة', title: 'قعدة الشايب',
+      visibility: 'public', maxPlayers: 3, challengeMode: 'friends',
+    });
+    const hiddenShayeb = await rpc('rpc_create_room', {
+      uid: userA, code: 'DIRS23', nickname: 'معلم القهوة', visibility: 'private',
+    });
+    const basra = await rpc('rpc_basra_room', {
+      op: 'create', actor: userA, code: 'BRROOM22', name: 'معلم القهوة', title: 'قعدة الباصرة',
+      visibility: 'public', seats: 2, target: 101, scoring: 'count', challengeMode: 'friends',
+    });
+    const hiddenBasra = await rpc('rpc_basra_room', {
+      op: 'create', actor: userA, code: 'BRROOM23', name: 'معلم القهوة',
+      visibility: 'private', seats: 2, target: 101, scoring: 'count',
+    });
+    const ids = [shayeb.roomId, hiddenShayeb.roomId, basra.id, hiddenBasra.id];
+    const rooms = await list(userB, ids);
+    assert.deepEqual(rooms.map(r => [r.game_type, r.title, r.host_nickname, r.player_count, r.max_players]), [
+      ['basra','قعدة الباصرة','معلم القهوة',1,2],
+      ['shayeb','قعدة الشايب','معلم القهوة',1,3],
+    ]);
+    assert.equal('code' in rooms[0], false);
+    assert.deepEqual((await list(userA, ids)).map(r => r.id), rooms.map(r => r.id));
+    await assert.rejects(rpc('rpc_join_room', {uid:userB, roomId:hiddenShayeb.roomId, nickname:'ضيف القعدة'}));
+    await assert.rejects(rpc('rpc_basra_room', {op:'join_public', actor:userB, roomId:hiddenBasra.id}), /basra_forbidden/);
+    await rpc('rpc_join_room', {uid:userB, roomId:shayeb.roomId, nickname:'ضيف القعدة'});
+    const joined = await rpc('rpc_basra_room', {op:'join_public', actor:userB, roomId:basra.id, name:'ضيف القعدة'});
+    assert.equal(joined.challengeMode, 'friends');
+    assert.equal(await rpc('rpc_basra_voice', {roomId:basra.id, actor:userB}), true);
+    assert.equal(await rpc('rpc_basra_voice', {roomId:basra.id, actor:userC}), false);
+    assert.deepEqual((await list(userB, ids)).map(r => [r.id,r.player_count]), [[shayeb.roomId,2]]);
+    const logs = await db.query("select * from public.chat_messages where room_id=$1",[shayeb.roomId]);
+    assert.deepEqual(logs.rows, []);
+    await assert.rejects(rpc('rpc_basra_room', {op:'send_chat',actor:userC,roomId:basra.id,text:'hello'}), /basra_forbidden/);
+    await rpc('rpc_basra_room', {op:'send_chat', actor:userB, roomId:basra.id, text:'أهلا يا معلم'});
+    await db.exec("set role authenticated");
+    try {
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userA]);
+      assert.deepEqual((await db.query("select body,sender_id from public.basra_chat where room_id=$1",[basra.id])).rows,
+        [{body:'أهلا يا معلم',sender_id:userB}]);
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userC]);
+      assert.deepEqual((await db.query("select body from public.basra_chat where room_id=$1",[basra.id])).rows,[]);
+    } finally {
+      await db.exec('reset role; reset "request.jwt.claim.sub"');
+    }
+
+    await rpc('rpc_basra_room', {
+      op:'save', actor:userA, roomId:basra.id, version:joined.version,
+      actionId:'11111111-1111-4111-8111-222222222222', table:{points:[10,5]},
+    });
+    const recovered = await rpc('rpc_basra_room', {op:'read',actor:userB,roomId:basra.id});
+    assert.deepEqual(recovered.table.challenge, {
+      title:'حكم من الصحاب',description:'اتفقوا على الحكم مع بعض',side:1,status:'pending',
+    });
+
+    await db.query("update public.rooms set expires_at=now()-interval '1 minute' where id=$1",[shayeb.roomId]);
+    assert.deepEqual(await list(userB, ids), []);
+    await assert.rejects(rpc('rpc_join_room', {uid:userC, roomId:shayeb.roomId, nickname:'ضيف تالت'}), /انتهى/);
+    await db.query("update public.rooms set expires_at=now()+interval '10 minutes' where id=$1",[shayeb.roomId]);
+    assert.equal((await list(userB, ids)).length, 1);
+    await db.query("update public.rooms set status='closed' where id=$1",[shayeb.roomId]);
+    assert.deepEqual(await list(userB, ids), []);
+    await db.query("select private.apply_round_completion($1,'round-1',$2::jsonb)", [
+      shayeb.roomId, JSON.stringify({loserId:userB,winnerId:userA,finishOrder:[userA,userB],points:{[userA]:1,[userB]:0}}),
+    ]);
+    await db.exec("set role authenticated");
+    try {
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userB]);
+      const result = (await db.query("select public.rpc_get_room_bundle($1) as val",[shayeb.roomId])).rows[0].val;
+      assert.equal(result.challengeMode,'friends');
+      assert.equal(result.activeChallenge.challenge.description,'اتفقوا على الحكم مع بعض');
+      assert.deepEqual(result.messages,[]);
+    } finally {
+      await db.exec('reset role; reset "request.jwt.claim.sub"');
+    }
+    await assert.rejects(rpc('rpc_challenge_action',{uid:userB,roomId:shayeb.roomId,action:'redraw'}), /من غير مرفقات/);
+    assert.equal((await rpc('rpc_challenge_action',{uid:userB,roomId:shayeb.roomId,action:'complete'})).status,'completed');
+    await db.query("delete from public.rooms where id=$1",[shayeb.roomId]);
+    assert.equal((await db.query("select id from public.open_game_rooms where id=$1",[shayeb.roomId])).rows.length, 0);
+    await rpc('rpc_basra_room', {op:'leave',actor:userA,roomId:basra.id});
+    await assert.rejects(rpc('rpc_basra_room', {op:'read',actor:userB,roomId:basra.id}), /basra_missing/);
   });
 
   test("Migration 13: single-trip action context, set-based commit & RLS-enforced rpc_get_room_bundle", async () => {

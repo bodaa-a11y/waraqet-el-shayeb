@@ -3,8 +3,11 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_music_track.dart';
@@ -128,27 +131,82 @@ final qadaMusicEngineProvider = Provider<QadaMusicEngine>((ref) {
 
 final localAudioFilesPickerProvider = Provider<LocalAudioFilesPicker>((ref) {
   return () async {
+    if (kIsWeb) {
+      throw UnsupportedError('Local playlists require device storage');
+    }
     final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: LocalMusicTrack.supportedExtensions.toList(),
+      type: FileType.audio,
       allowMultiple: true,
       withData: false,
+      withReadStream: true,
     );
     if (result == null) return const [];
+
+    final library = await _privateMusicDirectory();
     final out = <({String path, String? name, String extension})>[];
     for (final file in result.files) {
-      final path = file.path?.trim();
-      if (path == null || path.isEmpty) continue;
-      final ext = (file.extension?.trim().isNotEmpty == true
-              ? file.extension!
-              : LocalMusicTrack.extractExtension(path))
-          .toLowerCase();
+      final ext = LocalMusicTrack.extractExtension(file.name);
       if (!LocalMusicTrack.isSupportedExtension(ext)) continue;
-      out.add((path: path, name: file.name, extension: ext));
+      final entry = await library.createTemp('track_');
+      final target = File('${entry.path}/audio.$ext');
+      try {
+        final sourcePath = file.path;
+        if (sourcePath != null && await File(sourcePath).exists()) {
+          await File(sourcePath).copy(target.path);
+        } else if (!kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            (file.identifier?.startsWith('content://') ?? false)) {
+          await _androidImporter.invokeMethod<void>('copyDocument', {
+            'uri': file.identifier,
+            'entry':
+                entry.uri.pathSegments.where((part) => part.isNotEmpty).last,
+            'extension': ext,
+          });
+        } else if (file.readStream case final stream?) {
+          await stream.pipe(target.openWrite());
+        }
+        if (!await target.exists() || await target.length() == 0) {
+          throw const FileSystemException('Empty audio document');
+        }
+        out.add((path: target.path, name: file.name, extension: ext));
+      } on Exception {
+        await entry.delete(recursive: true);
+      }
+    }
+    if (out.isEmpty && result.files.isNotEmpty) {
+      throw const FileSystemException('No accessible supported audio files');
     }
     return out;
   };
 });
+
+const _androidImporter = MethodChannel('com.waraqet.elshayeb/local_music');
+
+Future<Directory> _privateMusicDirectory() async {
+  final support = await getApplicationSupportDirectory();
+  return Directory('${support.path}/qada_audio').create(recursive: true);
+}
+
+Future<void> _removeImportedTrack(String path) async {
+  if (kIsWeb) return;
+  try {
+    final library = await _privateMusicDirectory();
+    final file = File(path);
+    final entry = file.parent;
+    if (entry.parent.path == library.path &&
+        !FileSystemEntity.isLinkSync(entry.path) &&
+        entry.uri.pathSegments
+            .where((part) => part.isNotEmpty)
+            .last
+            .startsWith('track_')) {
+      // Older playlists can point to a user-owned original. Delete only copies.
+      if (await file.exists()) await file.delete();
+      await entry.delete();
+    }
+  } on FileSystemException {
+    // The system may have cleared an imported track before the user removed it.
+  }
+}
 
 final fileExistsCheckerProvider = Provider<FileExistsChecker>((ref) {
   return (path) {
@@ -169,6 +227,7 @@ final qadaMusicProvider =
     engine: engine,
     pickFiles: picker,
     fileExists: fileExists,
+    removeImportedTrack: _removeImportedTrack,
   );
 });
 
@@ -180,10 +239,12 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     required QadaMusicEngine engine,
     required LocalAudioFilesPicker pickFiles,
     required FileExistsChecker fileExists,
+    Future<void> Function(String path)? removeImportedTrack,
     Random? random,
   })  : _engine = engine,
         _pickFiles = pickFiles,
         _fileExists = fileExists,
+        _removeImported = removeImportedTrack,
         _rng = random ?? Random(),
         super(const QadaMusicState()) {
     _playingSub = _engine.playingStream.listen((isPlaying) {
@@ -202,6 +263,7 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     });
     _errorSub = _engine.errorStream.listen((message) {
       if (!mounted) return;
+      _loadedLocalPath = null;
       state = state.copyWith(
         status: QadaPlaybackStatus.error,
         statusMessage: message,
@@ -227,6 +289,7 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
   final QadaMusicEngine _engine;
   final LocalAudioFilesPicker _pickFiles;
   final FileExistsChecker _fileExists;
+  final Future<void> Function(String path)? _removeImported;
   final Random _rng;
 
   StreamSubscription<bool>? _playingSub;
@@ -340,8 +403,9 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
       return;
     }
     if (state.status == QadaPlaybackStatus.paused &&
-        (state.mode == QadaMusicMode.local && state.currentLocalTrack != null)) {
-      await _playCurrentLocalOrSkip();
+        state.mode == QadaMusicMode.local &&
+        state.currentLocalTrack != null) {
+      await _resumeActiveSource();
       return;
     }
     if (state.mode == QadaMusicMode.radio) {
@@ -374,7 +438,8 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     );
     await _savePrefs();
     await _engine.setLooping(false);
-    await _engine.playUrl(station.streamUrl, volume: state.effectiveVolume);
+    _loadedLocalPath = null;
+    await _engine.playUrl(station.streamUrl, volume: _outputVolume);
   }
 
   Future<bool> addCustomStation({
@@ -442,7 +507,8 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
       added.add(
         LocalMusicTrack(
           id: 'local_${now}_${added.length}',
-          title: LocalMusicTrack.deriveTitle(item.path, fallbackName: item.name),
+          title:
+              LocalMusicTrack.deriveTitle(item.path, fallbackName: item.name),
           filePath: item.path,
           extension: item.extension.toLowerCase(),
           addedAtMs: now,
@@ -453,7 +519,8 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
 
     if (added.isEmpty) return 0;
     final nextTracks = [...state.localTracks, ...added];
-    final nextIndex = state.localTracks.isEmpty ? 0 : state.currentLocalTrackIndex;
+    final nextIndex =
+        state.localTracks.isEmpty ? 0 : state.currentLocalTrackIndex;
     state = state.copyWith(
       localTracks: nextTracks,
       currentLocalTrackIndex: nextIndex < 0 ? 0 : nextIndex,
@@ -525,26 +592,27 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     state = state.copyWith(
       localTracks: updated,
       currentLocalTrackIndex: chosenIdx,
-      status: QadaPlaybackStatus.playing,
-      statusMessage: skippedMissing
-          ? 'تم تخطي ملف غير متاح وتشغيل ${target.title}'
-          : null,
+      status: QadaPlaybackStatus.buffering,
+      statusMessage:
+          skippedMissing ? 'تم تخطي ملف غير متاح وتشغيل ${target.title}' : null,
       clearStatusMessage: !skippedMissing,
     );
     await _engine.setLooping(state.repeatMode == QadaRepeatMode.one);
-    await _engine.playLocalFile(target.filePath, volume: state.effectiveVolume);
+    _loadedLocalPath = target.filePath;
+    await _engine.playLocalFile(target.filePath, volume: _outputVolume);
   }
 
   Future<void> removeLocalTrack(String trackId) async {
     final removingIdx = state.localTracks.indexWhere((t) => t.id == trackId);
     if (removingIdx < 0) return;
 
+    final removedPath = state.localTracks[removingIdx].filePath;
+    if (_loadedLocalPath == removedPath) _loadedLocalPath = null;
     final wasPlayingRemoved = state.mode == QadaMusicMode.local &&
         removingIdx == state.currentLocalTrackIndex &&
         state.isPlayingOrBuffering;
-    final updated = state.localTracks
-        .where((t) => t.id != trackId)
-        .toList(growable: false);
+    final updated =
+        state.localTracks.where((t) => t.id != trackId).toList(growable: false);
 
     int nextIdx;
     if (updated.isEmpty) {
@@ -552,7 +620,8 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     } else if (removingIdx < state.currentLocalTrackIndex) {
       nextIdx = state.currentLocalTrackIndex - 1;
     } else {
-      nextIdx = state.currentLocalTrackIndex.clamp(0, updated.length - 1).toInt();
+      nextIdx =
+          state.currentLocalTrackIndex.clamp(0, updated.length - 1).toInt();
     }
 
     state = state.copyWith(
@@ -567,11 +636,13 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     } else if (wasPlayingRemoved && nextIdx >= 0) {
       await _playCurrentLocalOrSkip();
     }
+    await _removeImported?.call(removedPath);
   }
 
   Future<void> nextTrack() async {
     if (state.mode == QadaMusicMode.radio) {
-      final idx = state.stations.indexWhere((s) => s.id == state.selectedStationId);
+      final idx =
+          state.stations.indexWhere((s) => s.id == state.selectedStationId);
       final nextIdx = idx < 0 ? 0 : (idx + 1) % state.stations.length;
       await selectStation(state.stations[nextIdx].id);
       return;
@@ -585,15 +656,16 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
 
   Future<void> previousTrack() async {
     if (state.mode == QadaMusicMode.radio) {
-      final idx = state.stations.indexWhere((s) => s.id == state.selectedStationId);
+      final idx =
+          state.stations.indexWhere((s) => s.id == state.selectedStationId);
       final prevIdx = idx <= 0 ? state.stations.length - 1 : idx - 1;
       await selectStation(state.stations[prevIdx].id);
       return;
     }
     if (state.localTracks.isEmpty) return;
-    final current = state.currentLocalTrackIndex < 0 ? 0 : state.currentLocalTrackIndex;
-    final prevIdx =
-        current <= 0 ? state.localTracks.length - 1 : current - 1;
+    final current =
+        state.currentLocalTrackIndex < 0 ? 0 : state.currentLocalTrackIndex;
+    final prevIdx = current <= 0 ? state.localTracks.length - 1 : current - 1;
     await playLocalTrack(prevIdx);
   }
 
@@ -616,7 +688,8 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
           .toList(growable: false);
       return candidates[_rng.nextInt(candidates.length)];
     }
-    final current = state.currentLocalTrackIndex < 0 ? -1 : state.currentLocalTrackIndex;
+    final current =
+        state.currentLocalTrackIndex < 0 ? -1 : state.currentLocalTrackIndex;
     final nextPos = current + 1;
     if (nextPos >= total) {
       if (!manualSkip && state.repeatMode == QadaRepeatMode.off) {
@@ -631,6 +704,7 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
     if (state.mode != QadaMusicMode.local || state.localTracks.isEmpty) return;
     final nextIdx = _resolveNextLocalIndex(manualSkip: false);
     if (nextIdx == null) {
+      _loadedLocalPath = null;
       await _engine.stop();
       state = state.copyWith(status: QadaPlaybackStatus.paused);
       return;
@@ -660,13 +734,27 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
       volume: clamped,
       isMuted: clamped <= 0.001 ? true : false,
     );
-    await _engine.setVolume(state.effectiveVolume);
+    await _engine.setVolume(_outputVolume);
     await _savePrefs();
+  }
+
+  double _duckFactor = 1.0;
+  double get _outputVolume => state.effectiveVolume * _duckFactor;
+  String? _loadedLocalPath;
+
+  /// Lowers radio / local music while players talk. Never persisted.
+  Future<void> setDucked(bool ducked) async {
+    final next = ducked ? 0.25 : 1.0;
+    if (next == _duckFactor) return;
+    _duckFactor = next;
+    try {
+      await _engine.setVolume(_outputVolume);
+    } catch (_) {}
   }
 
   Future<void> toggleMute() async {
     state = state.copyWith(isMuted: !state.isMuted);
-    await _engine.setVolume(state.effectiveVolume);
+    await _engine.setVolume(_outputVolume);
     await _savePrefs();
   }
 
@@ -712,6 +800,11 @@ class QadaMusicController extends StateNotifier<QadaMusicState> {
   Future<void> _resumeActiveSource() async {
     if (state.mode == QadaMusicMode.radio) {
       await selectStation(state.selectedStationId);
+    } else if (_loadedLocalPath == state.currentLocalTrack?.filePath &&
+        _loadedLocalPath != null) {
+      state = state.copyWith(
+          status: QadaPlaybackStatus.buffering, clearStatusMessage: true);
+      await _engine.resume();
     } else {
       await _playCurrentLocalOrSkip();
     }

@@ -18,6 +18,7 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenChallenges,
     required this.onOpenSettings,
     required this.onEditProfile,
+    this.onGameSelection,
   });
 
   final VoidCallback onCreateRoom;
@@ -28,6 +29,7 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenChallenges;
   final VoidCallback onOpenSettings;
   final VoidCallback onEditProfile;
+  final VoidCallback? onGameSelection;
 
   void _openOnlineMenu(BuildContext context) {
     showModalBottomSheet<void>(
@@ -99,6 +101,11 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (onGameSelection case final select?)
+                        ArtAction(
+                            label: 'اختيار الألعاب',
+                            art: CafeArt.cards,
+                            onTap: select),
                       ArtAction(
                         label: 'راديو القعدة',
                         art: CafeArt.radio,

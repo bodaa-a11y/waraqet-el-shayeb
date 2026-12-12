@@ -50,6 +50,7 @@ enum CafeArt {
   jack,
   cardBack,
   challengeDeal,
+  basra,
   botTeacher,
   botLucky,
   botPrince,
@@ -64,7 +65,32 @@ enum CafeArt {
   skipPrev,
   shuffleMusic,
   repeatMusic,
-  volumeMute;
+  volumeMute,
+  chat,
+  microphone,
+  microphoneOff,
+  close,
+  send,
+  check,
+  waiting,
+  photo,
+  copy,
+  share,
+  door,
+  refresh,
+  key,
+  add,
+  trash,
+  removePlayer,
+  seat,
+  home,
+  edit,
+  night,
+  shield,
+  info,
+  connectivityOff,
+  touch,
+  chevron;
 
   String get file => switch (this) {
         cardBack => 'card_back',
@@ -82,6 +108,9 @@ enum CafeArt {
         shuffleMusic => 'shuffle_music',
         repeatMusic => 'repeat_music',
         volumeMute => 'volume_mute',
+        microphoneOff => 'microphone_off',
+        removePlayer => 'remove_player',
+        connectivityOff => 'connectivity_off',
         _ => name,
       };
 }
@@ -103,7 +132,43 @@ class CafeImage extends StatelessWidget {
       );
 }
 
-class ArtAction extends StatelessWidget {
+enum CafeIconState { active, inactive, muted, disabled }
+
+/// Small toolbar glyphs use the same SVGs as the larger illustrations.
+class CafeIcon extends StatelessWidget {
+  const CafeIcon(
+    this.art, {
+    super.key,
+    this.size = 24,
+    this.semanticLabel,
+    this.state = CafeIconState.active,
+  });
+
+  final CafeArt art;
+  final double size;
+  final String? semanticLabel;
+  final CafeIconState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final inherited = IconTheme.of(context).opacity ?? 1;
+    final opacity = switch (state) {
+      CafeIconState.active => 1.0,
+      CafeIconState.inactive => .74,
+      CafeIconState.muted => .64,
+      CafeIconState.disabled => .40,
+    };
+    final image = Opacity(
+      opacity: opacity * inherited,
+      child: CafeImage(art, size: size),
+    );
+    return semanticLabel == null
+        ? image
+        : Semantics(label: semanticLabel, child: image);
+  }
+}
+
+class ArtAction extends StatefulWidget {
   const ArtAction({
     super.key,
     required this.label,
@@ -114,23 +179,51 @@ class ArtAction extends StatelessWidget {
 
   final String label;
   final CafeArt art;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool dark;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: label,
-        onPressed: onTap,
+  State<ArtAction> createState() => _ArtActionState();
+}
+
+class _ArtActionState extends State<ArtAction> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (_pressed != pressed && mounted) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    return Listener(
+      onPointerDown: enabled ? (_) => _press(true) : null,
+      onPointerUp: (_) => _press(false),
+      onPointerCancel: (_) => _press(false),
+      child: IconButton(
+        tooltip: widget.label,
+        onPressed: widget.onTap,
         constraints: const BoxConstraints.tightFor(width: 46, height: 46),
         padding: EdgeInsets.zero,
         style: IconButton.styleFrom(
-          backgroundColor: dark ? Cafe.panel : Cafe.paper,
-          side: BorderSide(color: dark ? const Color(0xFF654553) : Cafe.line),
+          backgroundColor: widget.dark ? Cafe.panel : Cafe.paper,
+          side: BorderSide(
+              color: widget.dark ? const Color(0xFF654553) : Cafe.line),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        icon: CafeImage(art, size: 28),
-      );
+        icon: AnimatedScale(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 140),
+          scale: _pressed && enabled ? .91 : 1,
+          child: CafeIcon(widget.art,
+              size: 28,
+              state: enabled ? CafeIconState.active : CafeIconState.disabled),
+        ),
+      ),
+    );
+  }
 }
 
 class CafeMark extends StatelessWidget {

@@ -3,20 +3,21 @@
 // Edge Function secrets and is never sent to clients.
 
 const textEncoder = new TextEncoder();
+type OwnedBytes = ReturnType<typeof textEncoder.encode>;
 
-function packUint16(value: number): Uint8Array {
+function packUint16(value: number): OwnedBytes {
   const buf = new Uint8Array(2);
   new DataView(buf.buffer).setUint16(0, value, true);
   return buf;
 }
 
-function packUint32(value: number): Uint8Array {
+function packUint32(value: number): OwnedBytes {
   const buf = new Uint8Array(4);
   new DataView(buf.buffer).setUint32(0, value >>> 0, true);
   return buf;
 }
 
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Uint8Array[]): OwnedBytes {
   const total = parts.reduce((sum, p) => sum + p.length, 0);
   const out = new Uint8Array(total);
   let offset = 0;
@@ -27,12 +28,12 @@ function concat(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function packString(value: string | Uint8Array): Uint8Array {
+function packString(value: string | Uint8Array): OwnedBytes {
   const bytes = typeof value === "string" ? textEncoder.encode(value) : value;
   return concat(packUint16(bytes.length), bytes);
 }
 
-async function hmacSha256(key: Uint8Array, message: Uint8Array): Promise<Uint8Array> {
+async function hmacSha256(key: OwnedBytes, message: OwnedBytes): Promise<OwnedBytes> {
   const cryptoKey = await crypto.subtle.importKey(
     "raw",
     key,
@@ -43,7 +44,7 @@ async function hmacSha256(key: Uint8Array, message: Uint8Array): Promise<Uint8Ar
   return new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, message));
 }
 
-async function zlibDeflate(data: Uint8Array): Promise<Uint8Array> {
+async function zlibDeflate(data: OwnedBytes): Promise<OwnedBytes> {
   const stream = new Blob([data]).stream().pipeThrough(new CompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }

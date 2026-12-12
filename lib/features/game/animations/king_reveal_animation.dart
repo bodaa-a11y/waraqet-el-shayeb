@@ -1,3 +1,4 @@
+import '../../../theme/cafe_style.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../theme/shayeb_theme.dart';
@@ -194,7 +195,7 @@ class _CinematicKingRevealBannerState extends State<CinematicKingRevealBanner>
                     child: TextButton.icon(
                       key: const Key('skip_king_reveal_button'),
                       onPressed: _skipCinematic,
-                      icon: const Icon(Icons.fast_forward_rounded, size: 16),
+                      icon: const CafeIcon(CafeArt.skipNext, size: 16),
                       label: const Text(
                         'تخطي العرض',
                         style: TextStyle(fontSize: 12),

@@ -318,3 +318,12 @@ const List<ChallengeItem> kEgyptianChallengesCatalog = [
     estimatedDurationSeconds: 25,
   ),
 ];
+
+const friendsChallenge = ChallengeItem(
+  id: 'ch_999',
+  title: 'حكم من الصحاب',
+  description: 'اتفقوا على الحكم مع بعض',
+  category: 'voice',
+  proofType: 'none',
+  estimatedDurationSeconds: 0,
+);

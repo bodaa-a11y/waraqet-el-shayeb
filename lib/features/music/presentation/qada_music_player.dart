@@ -369,8 +369,9 @@ class QadaMusicDrawer extends ConsumerWidget {
                           sfxEnabled: profile.soundEnabled,
                           backgroundEnabled: music.backgroundPlaybackEnabled,
                           onMusicVolumeChanged: controller.setVolume,
-                          onSfxVolumeChanged: (v) => profileNotifier
-                              .updateProfile(soundVolume: v, soundEnabled: v > 0.001),
+                          onSfxVolumeChanged: (v) =>
+                              profileNotifier.updateProfile(
+                                  soundVolume: v, soundEnabled: v > 0.001),
                           onBackgroundChanged:
                               controller.setBackgroundPlaybackEnabled,
                         ),
@@ -583,9 +584,8 @@ class _RadioStationsSection extends StatelessWidget {
                       IconButton(
                         tooltip: 'حذف المحطة',
                         onPressed: () => onRemoveCustom(station.id),
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Cafe.lightMuted,
+                        icon: const CafeIcon(
+                          CafeArt.trash,
                           size: 18,
                         ),
                       ),
@@ -810,9 +810,8 @@ class _LocalMusicSection extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Cafe.text(
                       12.5,
-                      color: tracks[i].isAccessible
-                          ? Cafe.cream
-                          : Cafe.lightMuted,
+                      color:
+                          tracks[i].isAccessible ? Cafe.cream : Cafe.lightMuted,
                       weight: FontWeight.w700,
                     ),
                   ),
@@ -902,8 +901,8 @@ class _VolumeAndAudioFooter extends StatelessWidget {
                 Text(
                   '${((musicMuted ? 0.0 : musicVolume) * 100).round()}%',
                   textDirection: TextDirection.ltr,
-                  style:
-                      Cafe.text(11, color: Cafe.copper, weight: FontWeight.w700),
+                  style: Cafe.text(11,
+                      color: Cafe.copper, weight: FontWeight.w700),
                 ),
               ],
             ),
@@ -946,7 +945,8 @@ class _VolumeAndAudioFooter extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               title: Text(
                 'التشغيل في الخلفية',
-                style: Cafe.text(12, color: Cafe.cream, weight: FontWeight.w700),
+                style:
+                    Cafe.text(12, color: Cafe.cream, weight: FontWeight.w700),
               ),
               subtitle: Text(
                 'كمّل سماع الراديو أو أغانيك لما التطبيق يروح للخلفية',

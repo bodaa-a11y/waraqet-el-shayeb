@@ -1,3 +1,4 @@
+import '../../../core/voice/voice_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../core/music/qada_music_controller.dart';
 import '../../../theme/cafe_style.dart';
@@ -68,6 +69,7 @@ class _ResultsAndChallengeScreenState
     final challenge =
         room.challengeV2Level == null ? room.activeChallenge : null;
     final offer = room.challengeV2;
+    final fromFriends = room.challengeMode == 'friends';
     final roundWinner =
         finishOrder.isEmpty ? null : room.nicknameOf(finishOrder.first);
     final roundResult = [
@@ -99,9 +101,8 @@ class _ResultsAndChallengeScreenState
             IconButton(
               tooltip: ArEgStrings.roomChatTitle,
               onPressed: widget.onOpenChat,
-              icon: const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: ShayebColors.goldenAccent,
+              icon: const CafeIcon(
+                CafeArt.chat,
               ),
             ),
           ],
@@ -266,29 +267,30 @@ class _ResultsAndChallengeScreenState
                                   ),
                                 ),
                                 const SizedBox(height: 14),
+                                if (fromFriends && session.isOnlineFirebase)
+                                  RoomVoicePanel(roomId: room.roomId),
                                 if (challenge.status == 'pending') ...[
                                   if (!session.isOnlineFirebase ||
                                       challenge.loserUid == profile.uid) ...[
-                                    if (_showEvidenceField) ...[
+                                    if (!fromFriends && _showEvidenceField) ...[
                                       TextField(
                                         controller: _proofController,
                                         maxLength: 240,
                                         maxLines: 2,
                                         decoration: const InputDecoration(
                                           labelText:
-                                              'اكتب تنفيذ الحكم أو النكتة أو الشعر هنا (يتنشر في شات القعدة)',
+                                              'اكتب تنفيذ الحكم أو النكتة أو الشعر هنا',
                                         ),
                                       ),
                                       const SizedBox(height: 8),
                                       const SizedBox(height: 10),
-                                    ] else
+                                    ] else if (!fromFriends)
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: TextButton.icon(
                                           onPressed: () => setState(
                                               () => _showEvidenceField = true),
-                                          icon: const Icon(
-                                              Icons.add_comment_rounded),
+                                          icon: const CafeIcon(CafeArt.chat),
                                           label: const Text(
                                               ArEgStrings.addEvidenceBtn),
                                         ),
@@ -299,8 +301,9 @@ class _ResultsAndChallengeScreenState
                                       children: [
                                         ElevatedButton.icon(
                                           onPressed: () {
-                                            final proof =
-                                                _proofController.text.trim();
+                                            final proof = fromFriends
+                                                ? ''
+                                                : _proofController.text.trim();
                                             ref
                                                 .read(
                                                   activeGameSessionProvider
@@ -313,29 +316,29 @@ class _ResultsAndChallengeScreenState
                                                       : proof,
                                                 );
                                           },
-                                          icon: const Icon(
-                                              Icons.check_circle_rounded),
-                                          label: const Text('نفّذ الحكم'),
+                                          icon: const CafeIcon(CafeArt.check),
+                                          label: const Text('تم تنفيذ الحكم'),
                                         ),
-                                        OutlinedButton.icon(
-                                          onPressed: challenge.redrawCount < 2
-                                              ? () {
-                                                  ref
-                                                      .read(
-                                                        activeGameSessionProvider
-                                                            .notifier,
-                                                      )
-                                                      .handleChallengeAction(
-                                                        action: 'redraw',
-                                                      );
-                                                }
-                                              : null,
-                                          icon:
-                                              const Icon(Icons.casino_rounded),
-                                          label: Text(
-                                            'غيّر الحكم (${2 - challenge.redrawCount})',
+                                        if (!fromFriends)
+                                          OutlinedButton.icon(
+                                            onPressed: challenge.redrawCount < 2
+                                                ? () {
+                                                    ref
+                                                        .read(
+                                                          activeGameSessionProvider
+                                                              .notifier,
+                                                        )
+                                                        .handleChallengeAction(
+                                                          action: 'redraw',
+                                                        );
+                                                  }
+                                                : null,
+                                            icon: const CafeIcon(
+                                                CafeArt.challengeDeal),
+                                            label: Text(
+                                              'غيّر الحكم (${2 - challenge.redrawCount})',
+                                            ),
                                           ),
-                                        ),
                                         TextButton(
                                           onPressed: () {
                                             ref
@@ -347,7 +350,7 @@ class _ResultsAndChallengeScreenState
                                                     action: 'skip');
                                           },
                                           child: const Text(
-                                            'عدّي المرة دي',
+                                            'تخطي الحكم',
                                             style: TextStyle(
                                                 color: Colors.white70),
                                           ),
@@ -511,7 +514,7 @@ class _ResultsAndChallengeScreenState
                                   .read(activeGameSessionProvider.notifier)
                                   .startNextRound();
                             },
-                            icon: const Icon(Icons.play_arrow_rounded),
+                            icon: const CafeIcon(CafeArt.play),
                             label: Text(
                               '${ArEgStrings.nextRoundBtn} (${room.roundNumber + 1} من ${room.totalRounds})',
                             ),
@@ -530,7 +533,7 @@ class _ResultsAndChallengeScreenState
                                   .read(activeGameSessionProvider.notifier)
                                   .rematch();
                             },
-                            icon: const Icon(Icons.replay_rounded),
+                            icon: const CafeIcon(CafeArt.refresh),
                             label: const Text(ArEgStrings.playAgainBtn),
                           ),
                         const SizedBox(height: 10),
@@ -541,7 +544,7 @@ class _ResultsAndChallengeScreenState
                                 .leaveCurrentRoom();
                             widget.onReturnHome();
                           },
-                          icon: const Icon(Icons.home_rounded),
+                          icon: const CafeIcon(CafeArt.home),
                           label: const Text(ArEgStrings.backToHomeBtn),
                         ),
                       ],
@@ -602,7 +605,7 @@ class HowToPlayScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const CafeIcon(CafeArt.back),
             onPressed: onBack,
           ),
           title: const Text(ArEgStrings.howToPlay),
@@ -789,7 +792,7 @@ class SettingsScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const CafeIcon(CafeArt.back),
             onPressed: onBack,
           ),
           title: const Text(ArEgStrings.settings),
@@ -811,9 +814,8 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     subtitle: const Text('تغيير الاسم أو الشخصية'),
-                    trailing: const Icon(
-                      Icons.edit_rounded,
-                      color: ShayebColors.goldenAccent,
+                    trailing: const CafeIcon(
+                      CafeArt.edit,
                     ),
                     onTap: onEditProfile,
                   ),
@@ -835,9 +837,8 @@ class SettingsScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Row(
                             children: [
-                              const Icon(
-                                Icons.volume_down_rounded,
-                                color: ShayebColors.goldenAccent,
+                              const CafeIcon(
+                                CafeArt.volumeMute,
                               ),
                               Expanded(
                                 child: Slider(
@@ -852,9 +853,8 @@ class SettingsScreen extends ConsumerWidget {
                                       notifier.updateProfile(soundVolume: v),
                                 ),
                               ),
-                              const Icon(
-                                Icons.volume_up_rounded,
-                                color: ShayebColors.goldenAccent,
+                              const CafeIcon(
+                                CafeArt.sound,
                               ),
                             ],
                           ),
@@ -922,8 +922,7 @@ class SettingsScreen extends ConsumerWidget {
                 Consumer(
                   builder: (context, innerRef, _) {
                     final music = innerRef.watch(qadaMusicProvider);
-                    final musicCtrl =
-                        innerRef.read(qadaMusicProvider.notifier);
+                    final musicCtrl = innerRef.read(qadaMusicProvider.notifier);
                     return Card(
                       child: Column(
                         children: [
@@ -977,8 +976,7 @@ class SettingsScreen extends ConsumerWidget {
                                 'استمرار الراديو أو أغانيك عند تصغير اللعبة'),
                             value: music.backgroundPlaybackEnabled,
                             activeThumbColor: Cafe.copper,
-                            onChanged:
-                                musicCtrl.setBackgroundPlaybackEnabled,
+                            onChanged: musicCtrl.setBackgroundPlaybackEnabled,
                           ),
                         ],
                       ),
@@ -1009,10 +1007,10 @@ class SettingsScreen extends ConsumerWidget {
                               ChoiceChip(
                                 label:
                                     Text(GameVisualTheme.fromType(type).title),
-                                avatar: Icon(
+                                avatar: CafeIcon(
                                   type == GameVisualThemeType.ahwaClassic
-                                      ? Icons.local_cafe_rounded
-                                      : Icons.nights_stay_rounded,
+                                      ? CafeArt.coffee
+                                      : CafeArt.night,
                                   size: 16,
                                 ),
                                 selected:
@@ -1032,18 +1030,16 @@ class SettingsScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const Icon(
-                          Icons.menu_book_rounded,
-                          color: ShayebColors.goldenAccent,
+                        leading: const CafeIcon(
+                          CafeArt.help,
                         ),
                         title: const Text(ArEgStrings.howToPlay),
                         onTap: onOpenHowToPlay,
                       ),
                       const Divider(height: 1, color: Colors.white12),
                       const ListTile(
-                        leading: Icon(
-                          Icons.shield_outlined,
-                          color: ShayebColors.goldenAccent,
+                        leading: CafeIcon(
+                          CafeArt.shield,
                         ),
                         title: Text('الخصوصية والأمان'),
                         subtitle: Text(
@@ -1052,9 +1048,8 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 1, color: Colors.white12),
                       ListTile(
-                        leading: const Icon(
-                          Icons.restore_rounded,
-                          color: ShayebColors.richRed,
+                        leading: const CafeIcon(
+                          CafeArt.refresh,
                         ),
                         title: const Text('إعادة ضبط الإعدادات المحلية'),
                         onTap: () async {

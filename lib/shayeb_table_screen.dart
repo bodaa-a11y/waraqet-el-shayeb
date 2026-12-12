@@ -1,3 +1,4 @@
+import 'theme/cafe_style.dart';
 // Preserved from el_shayeb_engine_parallel_module for backwards compatibility.
 // The main production table screen is in lib/features/game/presentation/game_table_screen.dart.
 
@@ -139,9 +140,8 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.style,
-                                  color: Color(0xFFD5AA59),
+                                const CafeIcon(
+                                  CafeArt.cards,
                                   size: 36,
                                 ),
                                 const SizedBox(height: 10),
@@ -197,9 +197,8 @@ class _ShayebTableScreenState extends State<ShayebTableScreen> {
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                           ),
-                                          child: const Icon(
-                                            Icons.auto_awesome,
-                                            color: Color(0xFFFFF9EF),
+                                          child: const CafeIcon(
+                                            CafeArt.hint,
                                           ),
                                         ),
                                       ),

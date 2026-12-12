@@ -1,9 +1,12 @@
+import '../../platform/transient_game_event.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/music/qada_music_controller.dart';
 import '../../../core/sound/sound_service.dart';
+import '../../../core/voice/voice_controller.dart';
+import '../../../core/voice/voice_controls.dart';
 import '../../music/presentation/qada_music_player.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../theme/cafe_style.dart';
@@ -66,6 +69,8 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
   bool _showDealingOverlay = false;
   bool _showDrawFlightOverlay = false;
   int _activePairAnimationCount = 0;
+  bool _voiceStarted = false;
+  late final VoiceController _voice = ref.read(voiceProvider.notifier);
 
   @override
   void initState() {
@@ -277,6 +282,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
 
   @override
   void dispose() {
+    if (_voiceStarted) unawaited(_voice.leave());
     _countdownTimer?.cancel();
     _remainingSecondsNotifier.dispose();
     super.dispose();
@@ -291,6 +297,17 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     final pub = session.publicRound;
     if (room == null || pub == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_voiceStarted && session.isOnlineFirebase && !widget.guidedPractice) {
+      _voiceStarted = true;
+      final roomId = room.roomId;
+      final members = room.players.map((p) => p.uid).toList();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // Voice failures are stored in voice state and never reach gameplay.
+        _voice.setMembers(members);
+        unawaited(_voice.join(roomId).catchError((_) {}));
+      });
     }
 
     final quality = GameEffectsQuality.fromKey(
@@ -353,8 +370,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                         _GameTopBar(
                           room: room,
                           theme: theme,
-                          remainingSecondsListenable:
-                              _remainingSecondsNotifier,
+                          remainingSecondsListenable: _remainingSecondsNotifier,
                           hasTimer: pub.turnDeadlineMs != null &&
                               pub.status == 'playing',
                           latencyMs: session.isOnlineFirebase
@@ -370,6 +386,16 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                           onChat: widget.onOpenChat,
                         ),
                         const QadaMusicCompactBar(),
+                        TransientGameEvent(
+                          event: (pub.id, pub.version),
+                          label: switch (pub.lastMoveAction) {
+                            'draw' =>
+                              '${room.nicknameOf(pub.lastMoveActorId)} سحب ورقة',
+                            'discard_pair' =>
+                              '${room.nicknameOf(pub.lastMoveActorId)} نزّل زوج',
+                            _ => null,
+                          },
+                        ),
                         if (session.bannerNotification != null)
                           _GameBanner(
                             text: session.bannerNotification!,
@@ -552,6 +578,12 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
                                           ),
                                         ),
                                       ),
+                                    if (_voiceStarted)
+                                      const Positioned(
+                                        bottom: 40,
+                                        right: 8,
+                                        child: VoiceMicButton(),
+                                      ),
                                     Positioned(
                                       bottom: 0,
                                       left: 0,
@@ -662,6 +694,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
       return ValueListenableBuilder<int>(
         valueListenable: remainingSecondsListenable,
         builder: (_, secs, __) => _OpponentSeat(
+          uid: uid,
           nickname: nickname,
           avatarId: avatarId,
           avatarState: avatarState,
@@ -682,6 +715,7 @@ class _GameTableScreenState extends ConsumerState<GameTableScreen> {
     }
 
     return _OpponentSeat(
+      uid: uid,
       nickname: nickname,
       avatarId: avatarId,
       avatarState: avatarState,

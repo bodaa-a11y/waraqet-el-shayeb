@@ -44,7 +44,7 @@ class LobbyScreen extends ConsumerWidget {
         appBar: AppBar(
           leading: IconButton(
             tooltip: ArEgStrings.leaveRoom,
-            icon: const Icon(Icons.exit_to_app_rounded),
+            icon: const CafeIcon(CafeArt.door),
             onPressed: () async {
               await ref
                   .read(activeGameSessionProvider.notifier)
@@ -57,9 +57,8 @@ class LobbyScreen extends ConsumerWidget {
             IconButton(
               tooltip: ArEgStrings.roomChatTitle,
               onPressed: onOpenChat,
-              icon: const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: ShayebColors.goldenAccent,
+              icon: const CafeIcon(
+                CafeArt.chat,
               ),
             ),
           ],
@@ -123,8 +122,7 @@ class LobbyScreen extends ConsumerWidget {
                                       ),
                                     );
                                   },
-                                  icon:
-                                      const Icon(Icons.copy_rounded, size: 18),
+                                  icon: const CafeIcon(CafeArt.copy, size: 18),
                                   label: const Text(ArEgStrings.copyCode),
                                 ),
                                 OutlinedButton.icon(
@@ -133,8 +131,7 @@ class LobbyScreen extends ConsumerWidget {
                                       'تعالى العب معايا ورقة الشايب! \nكود القعدة: ${room.code}',
                                     );
                                   },
-                                  icon:
-                                      const Icon(Icons.share_rounded, size: 18),
+                                  icon: const CafeIcon(CafeArt.share, size: 18),
                                   label: const Text(ArEgStrings.shareRoom),
                                 ),
                               ],
@@ -160,26 +157,29 @@ class LobbyScreen extends ConsumerWidget {
                           alignment: WrapAlignment.center,
                           children: [
                             _settingBadge(
-                              Icons.people_alt_rounded,
+                              CafeArt.friends,
                               '${room.players.length} / ${room.maxPlayers} لعيبة',
                             ),
                             _settingBadge(
-                              Icons.repeat_rounded,
+                              CafeArt.repeatMusic,
                               '${room.totalRounds} جولات',
                             ),
                             _settingBadge(
-                              Icons.rotate_right_rounded,
+                              CafeArt.refresh,
                               room.direction == 'clockwise'
                                   ? 'سحب يمين'
                                   : 'سحب شمال',
                             ),
                             _settingBadge(
-                              Icons.gavel_rounded,
-                              room.challengeMode == 'every_round'
-                                  ? 'حكم كل جولة'
-                                  : (room.challengeMode == 'end_of_match'
-                                      ? 'حكم آخر الماتش'
-                                      : 'بدون أحكام'),
+                              CafeArt.challengeDeal,
+                              switch (room.challengeMode) {
+                                'friends' => 'حكم من الصحاب',
+                                'every_round' => 'حكم من اللعبة',
+                                'end_of_match' => 'حكم آخر الماتش',
+                                _ => room.challengeV2Level != null
+                                    ? 'حكم من اللعبة'
+                                    : 'بدون أحكام',
+                              },
                             ),
                           ],
                         ),
@@ -220,10 +220,8 @@ class LobbyScreen extends ConsumerWidget {
                                     .read(activeGameSessionProvider.notifier)
                                     .toggleReady();
                               },
-                              icon: Icon(
-                                me.ready
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
+                              icon: CafeIcon(
+                                me.ready ? CafeArt.check : CafeArt.waiting,
                               ),
                               label: Text(
                                 me.ready
@@ -245,7 +243,7 @@ class LobbyScreen extends ConsumerWidget {
                                             .startMatch();
                                       }
                                     : null,
-                                icon: const Icon(Icons.style_rounded),
+                                icon: const CafeIcon(CafeArt.cards),
                                 label: const Text(ArEgStrings.startGameBtn),
                               ),
                             ),
@@ -275,11 +273,11 @@ class LobbyScreen extends ConsumerWidget {
     );
   }
 
-  Widget _settingBadge(IconData icon, String label) {
+  Widget _settingBadge(CafeArt icon, String label) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: ShayebColors.goldenAccent),
+        CafeIcon(icon, size: 16),
         const SizedBox(width: 4),
         Text(
           label,
@@ -403,9 +401,8 @@ class LobbyScreen extends ConsumerWidget {
                     .bridge
                     .kickPlayer(roomId: room.roomId, targetUid: player.uid);
               },
-              icon: const Icon(
-                Icons.person_remove_rounded,
-                color: ShayebColors.richRed,
+              icon: const CafeIcon(
+                CafeArt.removePlayer,
               ),
             ),
         ],
@@ -429,7 +426,7 @@ class LobbyScreen extends ConsumerWidget {
           const CircleAvatar(
             radius: 20,
             backgroundColor: Colors.white10,
-            child: Icon(Icons.chair_alt_rounded, color: Colors.white38),
+            child: CafeIcon(CafeArt.seat),
           ),
           const SizedBox(width: 12),
           Text(

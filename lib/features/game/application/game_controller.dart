@@ -644,7 +644,8 @@ class ActiveGameSessionController
         if (data.containsKey('ownHand')) {
           final bundleHandVersion = (data['handVersion'] as num?)?.toInt();
           if (handVersion == null ||
-              (bundleHandVersion != null && bundleHandVersion >= handVersion!)) {
+              (bundleHandVersion != null &&
+                  bundleHandVersion >= handVersion!)) {
             final rawCards = (data['ownHand'] as List<dynamic>? ?? [])
                 .whereType<Map<dynamic, dynamic>>()
                 .map((m) =>
@@ -663,6 +664,7 @@ class ActiveGameSessionController
               .whereType<Map<dynamic, dynamic>>()
               .map(
                   (m) => ChatMessageModel.fromMap(Map<String, dynamic>.from(m)))
+              .where((message) => !message.isSystem)
               .toList();
         }
         if (fetchedRound != null) {
@@ -828,17 +830,6 @@ class ActiveGameSessionController
       isConnecting: false,
       botDifficulty: botDifficulty,
       room: room,
-      messages: [
-        ChatMessageModel(
-          id: 'sys_welcome',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text:
-              '${_profile.nickname} فتح القعدة! الشلة كلها جاهزة على الترابيزة ',
-        ),
-      ],
     );
     return roomId;
   }
@@ -965,18 +956,6 @@ class ActiveGameSessionController
           _localSecretHands[_profile.uid] ?? const []),
       bannerNotification: ArEgStrings.initialPairsBanner,
       clearError: true,
-      messages: [
-        ...state.messages,
-        ChatMessageModel(
-          id: 'sys_round_$roundNumber',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text:
-              'بدأت الجولة $roundNumber من ${room.totalRounds}! ٤٩ ورقة اتوزعوا — كل لاعب يصفّي أجوازه بإيده الأول ',
-        ),
-      ],
     );
 
     _scheduleBotTurnIfNeeded();
@@ -1182,10 +1161,8 @@ class ActiveGameSessionController
     _localDiscarded.addAll(result.discarded);
 
     final finishOrder = List<String>.from(pub.finishOrder);
-    final newlyFinished = <String>[];
     if (result.hand.isEmpty && !finishOrder.contains(actorId)) {
       finishOrder.add(actorId);
-      newlyFinished.add(actorId);
     }
 
     final initialDone = List<String>.from(pub.initialPairsDone);
@@ -1197,31 +1174,6 @@ class ActiveGameSessionController
 
     _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.pairMatched);
 
-    final messages = List<ChatMessageModel>.from(state.messages);
-    final actorName = room.nicknameOf(actorId);
-    messages.add(
-      ChatMessageModel(
-        id: 'sys_pair_${pub.version + 1}_$actorId',
-        senderUid: 'system',
-        senderNickname: 'قهوة الشايب',
-        senderAvatar: 'system',
-        type: 'system',
-        text: '$actorName نزّل جوز بإيده ',
-      ),
-    );
-    for (final escId in newlyFinished) {
-      messages.add(
-        ChatMessageModel(
-          id: 'sys_esc_${pub.version + 1}_$escId',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text: '${room.nicknameOf(escId)} صفّى ورقه وفلت من الشايب! ',
-        ),
-      );
-    }
-
     if (pub.isInitialPairsPhase) {
       if (initialDone.length >= pub.playerOrder.length) {
         _enterLocalDrawingOrFinish(
@@ -1229,7 +1181,6 @@ class ActiveGameSessionController
           pub: pub,
           finishOrder: finishOrder,
           initialDone: initialDone,
-          messages: messages,
           lastMovePairsRemoved: 1,
           lastMoveActorId: actorId,
           lastMoveAction: 'discard_pair',
@@ -1272,7 +1223,6 @@ class ActiveGameSessionController
       state = state.copyWith(
         publicRound: nextPub,
         ownHand: _syncLocalOwnHand(actorId),
-        messages: messages,
         bannerNotification: banner,
         clearError: true,
       );
@@ -1317,7 +1267,6 @@ class ActiveGameSessionController
       state = state.copyWith(
         publicRound: nextPub,
         ownHand: _syncLocalOwnHand(actorId),
-        messages: messages,
         bannerNotification:
             actorId == _profile.uid ? ArEgStrings.postDrawPairBanner : null,
         clearError: true,
@@ -1335,7 +1284,6 @@ class ActiveGameSessionController
         finishOrder: finishOrder,
         initialDone: initialDone,
         loserId: loserId,
-        messages: messages,
         lastMovePairsRemoved: 1,
         lastMoveActorId: actorId,
         lastMoveTargetId: null,
@@ -1394,7 +1342,6 @@ class ActiveGameSessionController
     state = state.copyWith(
       publicRound: nextPub,
       ownHand: _syncLocalOwnHand(actorId),
-      messages: messages,
       bannerNotification: actorId == _profile.uid
           ? ArEgStrings.pairRemoved
           : (nextTurn == _profile.uid ? ArEgStrings.yourTurn : null),
@@ -1423,25 +1370,12 @@ class ActiveGameSessionController
     if (initialDone.contains(actorId)) return false;
     initialDone.add(actorId);
 
-    final messages = List<ChatMessageModel>.from(state.messages);
-    messages.add(
-      ChatMessageModel(
-        id: 'sys_done_${pub.version + 1}_$actorId',
-        senderUid: 'system',
-        senderNickname: 'قهوة الشايب',
-        senderAvatar: 'system',
-        type: 'system',
-        text: '${room.nicknameOf(actorId)} خلص تنزيل أجوازه ',
-      ),
-    );
-
     if (initialDone.length >= pub.playerOrder.length) {
       _enterLocalDrawingOrFinish(
         room: room,
         pub: pub,
         finishOrder: List<String>.from(pub.finishOrder),
         initialDone: initialDone,
-        messages: messages,
         lastMovePairsRemoved: 0,
         lastMoveActorId: actorId,
         lastMoveAction: 'confirm_initial_pairs',
@@ -1476,7 +1410,6 @@ class ActiveGameSessionController
 
     state = state.copyWith(
       publicRound: nextPub,
-      messages: messages,
       bannerNotification: actorId == _profile.uid
           ? 'تمام! مستنيين باقي اللعيبة يخلّصوا تنزيل...'
           : state.bannerNotification,
@@ -1491,7 +1424,6 @@ class ActiveGameSessionController
     required PublicRoundModel pub,
     required List<String> finishOrder,
     required List<String> initialDone,
-    required List<ChatMessageModel> messages,
     required int lastMovePairsRemoved,
     required String lastMoveActorId,
     required String lastMoveAction,
@@ -1508,7 +1440,6 @@ class ActiveGameSessionController
         finishOrder: finishOrder,
         initialDone: initialDone,
         loserId: loserId,
-        messages: messages,
         lastMovePairsRemoved: lastMovePairsRemoved,
         lastMoveActorId: lastMoveActorId,
         lastMoveTargetId: null,
@@ -1533,18 +1464,6 @@ class ActiveGameSessionController
       hands: _localSecretHands,
       fromPlayerId: firstPlayer,
       direction: pub.direction,
-    );
-
-    final firstName = room.nicknameOf(firstPlayer);
-    messages.add(
-      ChatMessageModel(
-        id: 'sys_drawstart_${pub.version + 1}',
-        senderUid: 'system',
-        senderNickname: 'قهوة الشايب',
-        senderAvatar: 'system',
-        type: 'system',
-        text: 'كل اللعيبة خلصوا تنزيل! دور $firstName يبدأ السحب ',
-      ),
     );
 
     final nextPub = PublicRoundModel(
@@ -1581,10 +1500,9 @@ class ActiveGameSessionController
     state = state.copyWith(
       publicRound: nextPub,
       ownHand: _syncLocalOwnHand(lastMoveActorId),
-      messages: messages,
       bannerNotification: firstPlayer == _profile.uid
           ? ArEgStrings.yourTurn
-          : 'بدأ السحب! دور $firstName',
+          : 'بدأ السحب! دور ${room.nicknameOf(firstPlayer)}',
       clearError: true,
     );
     _scheduleBotTurnIfNeeded();
@@ -1707,25 +1625,9 @@ class ActiveGameSessionController
     _localSecretHands[actorId] = actorHand;
 
     final finishOrder = List<String>.from(pub.finishOrder);
-    final newlyFinished = <String>[];
     if (_localSecretHands[targetId]!.isEmpty &&
         !finishOrder.contains(targetId)) {
       finishOrder.add(targetId);
-      newlyFinished.add(targetId);
-    }
-
-    final newMessages = List<ChatMessageModel>.from(state.messages);
-    for (final escapedId in newlyFinished) {
-      newMessages.add(
-        ChatMessageModel(
-          id: 'sys_esc_${pub.version + 1}_$escapedId',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text: '${room.nicknameOf(escapedId)} صفّى ورقه وفلت من الشايب! ',
-        ),
-      );
     }
 
     _ref.read(soundServiceProvider).trigger(ShayebSoundEvent.cardDraw);
@@ -1767,7 +1669,6 @@ class ActiveGameSessionController
       state = state.copyWith(
         publicRound: nextPub,
         ownHand: updatedOwn,
-        messages: newMessages,
         bannerNotification: actorId == _profile.uid
             ? ArEgStrings.postDrawPairBanner
             : '${room.nicknameOf(actorId)} سحب ورقة وبيجهز ينزّل جوز...',
@@ -1789,7 +1690,6 @@ class ActiveGameSessionController
         finishOrder: finishOrder,
         initialDone: pub.initialPairsDone,
         loserId: loserId,
-        messages: newMessages,
         lastMovePairsRemoved: 0,
         lastMoveActorId: actorId,
         lastMoveTargetId: targetId,
@@ -1859,7 +1759,6 @@ class ActiveGameSessionController
     state = state.copyWith(
       publicRound: nextPub,
       ownHand: updatedOwn,
-      messages: newMessages,
       bannerNotification: banner,
       clearError: true,
     );
@@ -1873,7 +1772,6 @@ class ActiveGameSessionController
     required List<String> finishOrder,
     required List<String> initialDone,
     required String loserId,
-    required List<ChatMessageModel> messages,
     required int lastMovePairsRemoved,
     required String lastMoveActorId,
     required String? lastMoveTargetId,
@@ -1914,6 +1812,7 @@ class ActiveGameSessionController
 
       final isMatchOver = room.roundNumber >= room.totalRounds;
       final shouldChallenge = room.challengeMode == 'every_round' ||
+          room.challengeMode == 'friends' ||
           (room.challengeMode == 'end_of_match' && isMatchOver);
 
       ActiveChallengeModel? assignedChallenge;
@@ -1923,7 +1822,9 @@ class ActiveGameSessionController
             .toList();
         final pool =
             candidates.isNotEmpty ? candidates : kEgyptianChallengesCatalog;
-        final picked = pool[Random().nextInt(pool.length)];
+        final picked = room.challengeMode == 'friends'
+            ? friendsChallenge
+            : pool[Random().nextInt(pool.length)];
         _localUsedChallenges.add(picked.id);
         assignedChallenge = ActiveChallengeModel(
           instanceId: 'ch_round_${room.roundNumber}',
@@ -1935,19 +1836,6 @@ class ActiveGameSessionController
           redrawCount: 0,
         );
       }
-
-      final loserName = room.nicknameOf(loserId);
-      messages.add(
-        ChatMessageModel(
-          id: 'sys_end_${room.roundNumber}',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text:
-              'الشايب لبس في $loserName!  ${assignedChallenge != null ? "والحكم عليه: «${assignedChallenge.challenge.title}»" : ""}',
-        ),
-      );
 
       final nextPub = PublicRoundModel(
         id: pub.id,
@@ -1997,8 +1885,7 @@ class ActiveGameSessionController
         awaitingLocalReveal: false,
         publicRound: nextPub,
         ownHand: nextOwn,
-        messages: messages,
-        bannerNotification: 'الشايب لبس في $loserName! ',
+        bannerNotification: 'الشايب لبس في ${room.nicknameOf(loserId)}! ',
         clearError: true,
       );
     });
@@ -2179,6 +2066,10 @@ class ActiveGameSessionController
     final room = state.room;
     final current = room?.activeChallenge;
     if (room == null || current == null) return;
+    if (current.challenge.id == friendsChallenge.id &&
+        (action == 'redraw' || proofText != null || proofMediaId != null)) {
+      return;
+    }
     await _ref
         .read(soundServiceProvider)
         .trigger(ShayebSoundEvent.challengeReveal);
@@ -2234,23 +2125,8 @@ class ActiveGameSessionController
       proofText: proofText,
     );
 
-    final msgText = action == 'complete'
-        ? '${current.loserNickname} نفّذ الحكم «${current.challenge.title}» برجولة! ${proofText != null && proofText.trim().isNotEmpty ? "\n «${proofText.trim()}»" : ""}'
-        : '${current.loserNickname} عدّى الحكم المرة دي ';
-
     state = state.copyWith(
       room: _copyRoom(room, activeChallenge: updatedChallenge),
-      messages: [
-        ...state.messages,
-        ChatMessageModel(
-          id: 'sys_ch_${DateTime.now().millisecondsSinceEpoch}',
-          senderUid: 'system',
-          senderNickname: 'قهوة الشايب',
-          senderAvatar: 'system',
-          type: 'system',
-          text: msgText,
-        ),
-      ],
     );
   }
 

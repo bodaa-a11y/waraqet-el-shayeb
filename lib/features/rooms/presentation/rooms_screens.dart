@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
+import '../../platform/game_platform.dart';
+import '../../platform/public_game_rooms.dart';
 import '../../../theme/cafe_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../localization/ar_eg_strings.dart';
-import '../../../shayeb_game_bridge.dart';
 import '../../../theme/shayeb_theme.dart';
 import '../../game/application/game_controller.dart';
 import '../../game/domain/bot_behavior.dart';
@@ -12,10 +14,12 @@ class CreateRoomScreen extends ConsumerStatefulWidget {
   const CreateRoomScreen({
     super.key,
     required this.onRoomCreated,
+    this.initiallyPublic = false,
     required this.onBack,
   });
 
   final void Function(String roomId) onRoomCreated;
+  final bool initiallyPublic;
   final VoidCallback onBack;
 
   @override
@@ -27,7 +31,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   int _maxPlayers = 4;
   int _totalRounds = 5;
   String _direction = 'clockwise';
-  String _visibility = 'private';
+  late String _visibility = widget.initiallyPublic ? 'public' : 'private';
   String _challengeMode = 'every_round';
   String _challengeLevel = 'fun';
   final List<Map<String, dynamic>> _customChallenges = [];
@@ -56,21 +60,23 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
     final title = _titleController.text.trim().isEmpty
         ? 'قعدة ${profile.nickname}'
         : _titleController.text.trim();
-    final roomId = await ref
-        .read(activeGameSessionProvider.notifier)
-        .createRoom(
-          title: title,
-          maxPlayers: _maxPlayers,
-          totalRounds: _totalRounds,
-          direction: _direction,
-          visibility: _visibility,
-          challengeMode: _challengeMode,
-          challengeLevel: _challengeMode == 'disabled' ? null : _challengeLevel,
-          customChallenges: _customChallenges,
-          turnTimerSeconds: _turnTimerSeconds,
-          localPracticeMode: _localPracticeMode,
-          botDifficulty: _botDifficulty,
-        );
+    final roomId =
+        await ref.read(activeGameSessionProvider.notifier).createRoom(
+              title: title,
+              maxPlayers: _maxPlayers,
+              totalRounds: _totalRounds,
+              direction: _direction,
+              visibility: _visibility,
+              challengeMode: _challengeMode,
+              challengeLevel:
+                  _challengeMode == 'every_round' ? _challengeLevel : null,
+              customChallenges: _challengeMode == 'every_round'
+                  ? _customChallenges
+                  : const [],
+              turnTimerSeconds: _turnTimerSeconds,
+              localPracticeMode: _localPracticeMode,
+              botDifficulty: _botDifficulty,
+            );
     if (roomId != null && mounted) {
       widget.onRoomCreated(roomId);
     }
@@ -85,7 +91,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const CafeIcon(CafeArt.back),
             onPressed: widget.onBack,
           ),
           title: const Text(ArEgStrings.createRoom),
@@ -107,9 +113,8 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                         decoration: const InputDecoration(
                           labelText: ArEgStrings.roomTitleLabel,
                           hintText: 'مثلاً: سهرة الخميس، شلة القهوة...',
-                          prefixIcon: Icon(
-                            Icons.local_cafe_rounded,
-                            color: ShayebColors.goldenAccent,
+                          prefixIcon: CafeIcon(
+                            CafeArt.coffee,
                           ),
                         ),
                       ),
@@ -204,16 +209,16 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: const Text(ArEgStrings.challengeEveryRound),
+                            label: const Text('حكم من اللعبة'),
                             selected: _challengeMode == 'every_round',
                             onSelected: (_) =>
                                 setState(() => _challengeMode = 'every_round'),
                           ),
                           ChoiceChip(
-                            label: const Text(ArEgStrings.challengeEndOfMatch),
-                            selected: _challengeMode == 'end_of_match',
+                            label: const Text('حكم من الصحاب'),
+                            selected: _challengeMode == 'friends',
                             onSelected: (_) =>
-                                setState(() => _challengeMode = 'end_of_match'),
+                                setState(() => _challengeMode = 'friends'),
                           ),
                           ChoiceChip(
                             label: const Text(ArEgStrings.challengeDisabled),
@@ -226,7 +231,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                       const SizedBox(height: 16),
 
                       if (!_localPracticeMode &&
-                          _challengeMode != 'disabled') ...[
+                          _challengeMode == 'every_round') ...[
                         const Text('مستوى الأحكام'),
                         const SizedBox(height: 8),
                         Wrap(
@@ -378,7 +383,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                               TextButton.icon(
                                 onPressed:
                                     session.isConnecting ? null : _submit,
-                                icon: const Icon(Icons.refresh_rounded),
+                                icon: const CafeIcon(CafeArt.refresh),
                                 label: const Text('حاول تاني'),
                               ),
                             ],
@@ -395,7 +400,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Icon(Icons.meeting_room_rounded),
+                            : const CafeIcon(CafeArt.rooms),
                         label: Text(
                           session.isConnecting
                               ? 'بنجهز الترابيزة...'
@@ -462,7 +467,7 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const CafeIcon(CafeArt.back),
             onPressed: widget.onBack,
           ),
           title: const Text(ArEgStrings.joinRoomByCode),
@@ -479,10 +484,9 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(
-                        Icons.vpn_key_rounded,
+                      const CafeIcon(
+                        CafeArt.key,
                         size: 48,
-                        color: ShayebColors.goldenAccent,
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -515,7 +519,7 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
                       const SizedBox(height: 16),
                       ElevatedButton.icon(
                         onPressed: session.isConnecting ? null : _submit,
-                        icon: const Icon(Icons.login_rounded),
+                        icon: const CafeIcon(CafeArt.door),
                         label: Text(
                           session.isConnecting
                               ? 'بندخلك القعدة...'
@@ -552,150 +556,17 @@ class PublicRoomsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(activeGameSessionProvider.notifier);
-
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
-            onPressed: onBack,
-          ),
-          title: const Text(ArEgStrings.publicRooms),
-        ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: _buildDirectoryBody(context, ref, controller),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDirectoryBody(
-    BuildContext context,
-    WidgetRef ref,
-    ActiveGameSessionController controller,
-  ) {
-    Stream<ShayebQuerySnapshot<Map<String, dynamic>>>? stream;
-    try {
-      stream = controller.bridge.watchPublicRooms();
-    } catch (_) {
-      stream = null;
-    }
-
-    if (stream == null) {
-      return _emptyOrOfflineDirectory(onCreateInstead);
-    }
-
-    return StreamBuilder<ShayebQuerySnapshot<Map<String, dynamic>>>(
-      stream: stream,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return _emptyOrOfflineDirectory(onCreateInstead);
-        }
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final docs = snapshot.data?.docs ?? const [];
-        if (docs.isEmpty) {
-          return _emptyOrOfflineDirectory(onCreateInstead);
-        }
-
-        return ListView.separated(
-          itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, idx) {
-            final data = docs[idx].data() ?? const <String, dynamic>{};
-            final roomId = (data['roomId'] ?? docs[idx].id).toString();
-            final title = (data['title'] ?? 'قعدة مفتوحة').toString();
-            final host = (data['hostNickname'] ?? 'معلم').toString();
-            final count = (data['playerCount'] as num?)?.toInt() ?? 1;
-            final max = (data['maxPlayers'] as num?)?.toInt() ?? 4;
-            final rounds = (data['totalRounds'] as num?)?.toInt() ?? 5;
-            final isFull = count >= max;
-
-            return Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 10,
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: ShayebColors.warmWoodBrown,
-                  child: Text(
-                    '$count/$max',
-                    style: const TextStyle(
-                      color: ShayebColors.goldenAccent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: ShayebColors.cream,
-                  ),
-                ),
-                subtitle: Text(
-                  'صاحب القعدة: $host • $rounds جولات',
-                  style: const TextStyle(color: Colors.white70),
-                ),
-                trailing: ElevatedButton(
-                  onPressed: isFull
-                      ? null
-                      : () async {
-                          final joined =
-                              await controller.joinOnlineRoom(roomId: roomId);
-                          if (joined != null) {
-                            onJoinRoomId(joined);
-                          }
-                        },
-                  child: Text(isFull ? 'كومبليت' : 'ادخل'),
-                ),
-              ),
-            );
-          },
-        );
+    return PublicGameRooms(
+      bridge: () => controller.bridge,
+      game: GameKind.shayeb,
+      onBack: onBack,
+      onCreate: onCreateInstead,
+      onJoin: (roomId) async {
+        final joined = await controller.joinOnlineRoom(roomId: roomId);
+        if (joined == null || !context.mounted) return false;
+        onJoinRoomId(joined);
+        return true;
       },
-    );
-  }
-
-  Widget _emptyOrOfflineDirectory(VoidCallback onCreate) {
-    return Center(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(26),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CafeImage(CafeArt.rooms, size: 65),
-              const SizedBox(height: 12),
-              const Text(
-                ArEgStrings.noPublicRooms,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: ShayebColors.cream,
-                ),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton.icon(
-                onPressed: onCreate,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text(ArEgStrings.createRoom),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

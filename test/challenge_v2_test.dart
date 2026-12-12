@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(actions, ['choose:offer-1:1']);
     expect(find.text(_prompt.title), findsOneWidget);
-    expect(find.text('تخطّي الحكم'), findsOneWidget);
+    expect(find.text('تخطي الحكم'), findsOneWidget);
     expect(find.text('بدّل الكروت'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _save(tester, boundary, 'challenge-revealed-320x568');
@@ -134,7 +134,7 @@ void main() {
       );
       expect(button.onPressed, isNull);
     }
-    expect(find.text('تخطّي الحكم'), findsNothing);
+    expect(find.text('تخطي الحكم'), findsNothing);
   });
 }
 

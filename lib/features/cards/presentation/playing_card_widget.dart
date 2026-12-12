@@ -85,7 +85,7 @@ class PlayingCardWidget extends StatelessWidget {
                         color: Cafe.wine, shape: BoxShape.circle),
                     child: const Padding(
                       padding: EdgeInsets.all(2),
-                      child: Icon(Icons.check, size: 13, color: Cafe.cream),
+                      child: CafeIcon(CafeArt.check, size: 13),
                     ),
                   ),
                 ),

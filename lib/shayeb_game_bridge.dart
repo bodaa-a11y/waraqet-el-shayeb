@@ -421,9 +421,8 @@ class ShayebGameBridge {
   /// Challenge V2 results are active or if the RPC is unavailable.
   Future<Map<String, dynamic>> fetchFastRoomBundle(String roomId) async {
     try {
-      final raw = await _client
-          .rpc<dynamic>('rpc_get_room_bundle', params: {'p_room': roomId})
-          .timeout(const Duration(seconds: 8));
+      final raw = await _client.rpc<dynamic>('rpc_get_room_bundle',
+          params: {'p_room': roomId}).timeout(const Duration(seconds: 8));
       if (raw is Map) {
         final data = Map<String, dynamic>.from(raw);
         final status = data['status']?.toString();
@@ -661,55 +660,19 @@ class ShayebGameBridge {
         });
   }
 
-  /// Public rooms directory. Reads the `public_rooms` view (no invite codes,
-  /// no member lists). Views are not published to Realtime, so the directory
-  /// is refreshed by light polling (every 5 s) while the screen is open.
-  Stream<ShayebQuerySnapshot<Map<String, dynamic>>> watchPublicRooms({
-    Duration interval = const Duration(seconds: 5),
-  }) async* {
-    await ensureAnonymousLogin();
-    while (true) {
-      final rows = await _client
-          .from('public_rooms')
-          .select()
-          .order('updated_at', ascending: false)
-          .limit(30);
-      final docs = (rows as List).map((raw) {
-        final r = Map<String, dynamic>.from(raw as Map);
-        final id = r['id'].toString();
-        return ShayebDocSnapshot<Map<String, dynamic>>(
-          id: id,
-          exists: true,
-          dataMap: {
-            'roomId': id,
-            'title': r['title'],
-            'hostNickname': r['host_nickname'],
-            'hostAvatar': r['host_avatar'],
-            'playerCount': r['player_count'],
-            'maxPlayers': r['max_players'],
-            'totalRounds': r['total_rounds'],
-            'direction': r['direction'],
-            'challengeMode': r['challenge_mode'],
-            'hasSpace': r['has_space'],
-            'status': r['status'],
-          },
-        );
-      }).toList();
-      yield ShayebQuerySnapshot(docs);
-      await Future<void>.delayed(interval);
-    }
-  }
-
-  /// Watches real-time room chat messages and system events.
+  /// Watches player-to-player messages in the active room.
   Stream<ShayebQuerySnapshot<Map<String, dynamic>>> watchRoomMessages(
       String roomId) {
     return _client
         .from('chat_messages')
         .stream(primaryKey: ['id'])
         .eq('room_id', roomId)
-        .order('created_at', ascending: true)
+        .order('created_at', ascending: false)
+        .limit(120)
         .map((rows) {
-          final docs = rows.map((r) {
+          final docs = rows.reversed
+              .where((r) => r['type'] != 'system' && r['sender_id'] != null)
+              .map((r) {
             final mapped = <String, dynamic>{
               'id': r['id'],
               'senderUid': r['sender_id'],
@@ -739,12 +702,10 @@ class ShayebGameBridge {
     Map<String, dynamic> body,
   ) async {
     try {
-      final response = await _client.functions
-          .invoke(
-            'game',
-            body: {'action': action, ...body},
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await _client.functions.invoke(
+        'game',
+        body: {'action': action, ...body},
+      ).timeout(const Duration(seconds: 12));
       if (response.status >= 400) {
         final errData = response.data;
         final errorText = errData is Map ? errData['error']?.toString() : null;

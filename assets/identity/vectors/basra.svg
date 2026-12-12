@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<defs><linearGradient id="paper" x2="1" y2="1"><stop stop-color="#fff4de"/><stop offset="1" stop-color="#ce9f79"/></linearGradient><linearGradient id="wine" x2="1" y2="1"><stop stop-color="#92526a"/><stop offset="1" stop-color="#442235"/></linearGradient></defs>
+<ellipse cx="59" cy="102" rx="47" ry="8" fill="#261824" opacity=".45"/>
+<g transform="rotate(-23 45 61)"><rect x="18" y="23" width="48" height="73" rx="8" fill="#4c2936"/><rect x="16" y="18" width="48" height="73" rx="8" fill="url(#paper)"/><rect x="20" y="22" width="40" height="65" rx="5" fill="url(#wine)"/><path d="M40 33l14 21-14 23-14-23zM40 43l8 11-8 13-8-13z" fill="none" stroke="#d4a17b" stroke-width="1.6"/></g>
+<g transform="rotate(17 77 58)"><rect x="54" y="22" width="48" height="75" rx="8" fill="#93614d"/><rect x="52" y="16" width="48" height="75" rx="8" fill="url(#paper)"/><rect x="57" y="21" width="38" height="65" rx="5" fill="none" stroke="#ba8666" stroke-width="1.3"/><path d="M76 36l14 19-14 19-14-19z" fill="#7d384e"/><path d="M76 36l14 19H76z" fill="#b56f7f"/><path d="M76 55h14L76 74z" fill="#51283c"/><path d="M62 29l4-5 4 5-4 5zM83 79l4-5 4 5-4 5z" fill="#8c4358"/></g>
+<path d="M92 13l9-6m1 13l11-1M11 73l-5 8" fill="none" stroke="#d6a279" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -2,6 +2,7 @@ part of 'game_table_screen.dart';
 
 class _OpponentSeat extends StatelessWidget {
   const _OpponentSeat({
+    this.uid,
     required this.nickname,
     required this.avatarId,
     required this.avatarState,
@@ -19,6 +20,7 @@ class _OpponentSeat extends StatelessWidget {
     this.compact = false,
   });
 
+  final String? uid;
   final String nickname;
   final String avatarId;
   final AvatarMotionState avatarState;
@@ -73,14 +75,26 @@ class _OpponentSeat extends StatelessWidget {
             if (reaction case final value?)
               CafeReaction(value, size: compact ? 23 : 32)
             else
-              AnimatedEgyptianCharacterAvatar(
-                avatarId: avatarId,
-                state: avatarState,
-                size: compact ? 23 : 33,
-                quality: quality,
-                goldColor: gold,
-                turnProgress: turnProgress,
-              ),
+              uid == null
+                  ? AnimatedEgyptianCharacterAvatar(
+                      avatarId: avatarId,
+                      state: avatarState,
+                      size: compact ? 23 : 33,
+                      quality: quality,
+                      goldColor: gold,
+                      turnProgress: turnProgress,
+                    )
+                  : SpeakingRing(
+                      userId: uid!,
+                      child: AnimatedEgyptianCharacterAvatar(
+                        avatarId: avatarId,
+                        state: avatarState,
+                        size: compact ? 23 : 33,
+                        quality: quality,
+                        goldColor: gold,
+                        turnProgress: turnProgress,
+                      ),
+                    ),
             Text(nickname,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

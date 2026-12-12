@@ -178,7 +178,7 @@ export function drawTarget(round: RoundState): PlayerId {
 
 function transitionAfterAllInitialPairsDone(
   round: RoundState,
-  hands: Record<PlayerId, Card[]>,
+  hands: Readonly<Record<PlayerId, readonly Card[]>>,
   discarded: Card[],
   finishOrder: PlayerId[],
   initialPairsDone: PlayerId[],
@@ -280,7 +280,7 @@ export function discardPair(
   }
 
   const nextActorHand = actorHand.filter((c) => c.id !== idA && c.id !== idB);
-  const hands: Record<PlayerId, Card[]> = {
+  const hands: Record<PlayerId, readonly Card[]> = {
     ...round.hands,
     [action.actorId]: nextActorHand,
   };
@@ -440,7 +440,7 @@ export function confirmInitialPairs(
   if (initialPairsDone.length === round.playerOrder.length) {
     return transitionAfterAllInitialPairsDone(
       round,
-      { ...round.hands } as Record<PlayerId, Card[]>,
+      { ...round.hands },
       [...round.discarded],
       [...round.finishOrder],
       initialPairsDone,
@@ -504,7 +504,7 @@ export function drawCard(round: RoundState, action: DrawAction, nowMs = Date.now
   const drawn = opponentHand[action.cardIndex]!;
   const targetHand = opponentHand.filter((_, i) => i !== action.cardIndex);
   const newActorHand = [...round.hands[action.actorId]!, drawn];
-  const hands: Record<PlayerId, Card[]> = {
+  const hands: Record<PlayerId, readonly Card[]> = {
     ...round.hands,
     [targetId]: targetHand,
     [action.actorId]: newActorHand,

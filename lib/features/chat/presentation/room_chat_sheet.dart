@@ -59,7 +59,8 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
   Widget build(BuildContext context) {
     final session = ref.watch(activeGameSessionProvider);
     final profile = ref.watch(playerProfileProvider);
-    final messages = session.messages;
+    final messages =
+        session.messages.where((message) => !message.isSystem).toList();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -94,8 +95,7 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                 const Spacer(),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded,
-                      color: ShayebColors.cream),
+                  icon: const CafeIcon(CafeArt.close),
                 ),
               ],
             ),
@@ -113,28 +113,6 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, idx) {
                         final msg = messages[idx];
-                        if (msg.isSystem) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black26,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              withoutDecorativeCharacters(msg.text),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: ShayebColors.softGold,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          );
-                        }
-
                         final isMe = msg.senderUid == profile.uid;
 
                         return Align(
@@ -225,9 +203,8 @@ class _RoomChatSheetState extends ConsumerState<RoomChatSheet> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(
-                            Icons.photo_camera_back_outlined,
-                            color: ShayebColors.goldenAccent,
+                        : const CafeIcon(
+                            CafeArt.photo,
                           ),
                   ),
                   const SizedBox(width: 4),
@@ -326,9 +303,7 @@ class _PrivateMediaPreviewState extends State<_PrivateMediaPreview> {
         children: [
           OutlinedButton.icon(
             onPressed: _loading ? null : _open,
-            icon: Icon(_kind == 'voice'
-                ? Icons.play_arrow_rounded
-                : Icons.image_outlined),
+            icon: CafeIcon(_kind == 'voice' ? CafeArt.play : CafeArt.photo),
             label: Text(_loading
                 ? 'جاري فتح الملف...'
                 : (_kind == 'voice' ? 'تشغيل الفويس' : 'عرض الملف الخاص')),

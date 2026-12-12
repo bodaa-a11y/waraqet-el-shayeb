@@ -269,7 +269,6 @@ Deno.serve(async (req: Request) => {
               hands: round.hands,
             },
             newDiscards: toDiscardedPairs(round.discarded, 0, null),
-            messages: [],
             completion,
             result: { ok: true, roundId: round.id, version: round.version },
           },
@@ -341,21 +340,6 @@ Deno.serve(async (req: Request) => {
         const targetId = nextRound.lastMove?.targetId;
         const targetName = players.find((p) => p.uid === targetId)?.nickname ?? "لاعب";
 
-        const messages: Array<{ text: string; eventType: string }> = [];
-        if (nextRound.phase === "RESOLVING_PAIRS") {
-          messages.push({
-            text: `${actorName} سحب من ${targetName} وعمل جوز! مستنيين ينزّله`,
-            eventType: "pair_pending",
-          });
-        }
-        for (const esc of nextRound.lastMove?.finishedPlayerIds ?? []) {
-          const escName = players.find((p) => p.uid === esc)?.nickname ?? "لاعب";
-          messages.push({
-            text: `${escName} صفّى ورقه وفلت من الشايب!`,
-            eventType: "player_escaped",
-          });
-        }
-
         const completion = buildRoundCompletion(nextRound);
 
         const { data: commitRes, error: commitErr } = await adminClient.rpc("rpc_commit_round", {
@@ -380,7 +364,6 @@ Deno.serve(async (req: Request) => {
               nextRound.turnNumber,
               uid,
             ),
-            messages,
             completion,
             result: {
               applied: true,
@@ -458,30 +441,6 @@ Deno.serve(async (req: Request) => {
         const players = room.players as Array<{ uid: string; nickname: string }>;
         const actorName = players.find((p) => p.uid === uid)?.nickname ?? "لاعب";
 
-        const messages: Array<{ text: string; eventType: string }> = [
-          {
-            text: `عاش! ${actorName} نزّل جوز بإيده`,
-            eventType: "pair_matched",
-          },
-        ];
-        for (const esc of nextRound.lastMove?.finishedPlayerIds ?? []) {
-          const escName = players.find((p) => p.uid === esc)?.nickname ?? "لاعب";
-          messages.push({
-            text: `${escName} صفّى ورقه وفلت من الشايب!`,
-            eventType: "player_escaped",
-          });
-        }
-        if (
-          prevRound.phase === "RESOLVING_INITIAL_PAIRS" &&
-          nextRound.phase === "WAITING_FOR_DRAW"
-        ) {
-          const firstName = players.find((p) => p.uid === nextRound.currentPlayerId)?.nickname ?? "لاعب";
-          messages.push({
-            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب`,
-            eventType: "draw_phase_started",
-          });
-        }
-
         const completion = buildRoundCompletion(nextRound);
 
         const { data: commitRes, error: commitErr } = await adminClient.rpc("rpc_commit_round", {
@@ -506,7 +465,6 @@ Deno.serve(async (req: Request) => {
               nextRound.turnNumber,
               uid,
             ),
-            messages,
             completion,
             result: {
               applied: true,
@@ -581,20 +539,6 @@ Deno.serve(async (req: Request) => {
         const players = room.players as Array<{ uid: string; nickname: string }>;
         const actorName = players.find((p) => p.uid === uid)?.nickname ?? "لاعب";
 
-        const messages: Array<{ text: string; eventType: string }> = [];
-        if (nextRound.phase === "WAITING_FOR_DRAW") {
-          const firstName = players.find((p) => p.uid === nextRound.currentPlayerId)?.nickname ?? "لاعب";
-          messages.push({
-            text: `كل اللعيبة خلصوا تنزيل! دور ${firstName} يبدأ السحب`,
-            eventType: "draw_phase_started",
-          });
-        } else if (nextRound.status === "playing") {
-          messages.push({
-            text: `${actorName} خلص تنزيل أجوازه`,
-            eventType: "initial_pairs_confirmed",
-          });
-        }
-
         const completion = buildRoundCompletion(nextRound);
 
         const { data: commitRes, error: commitErr } = await adminClient.rpc("rpc_commit_round", {
@@ -615,7 +559,6 @@ Deno.serve(async (req: Request) => {
               hands: nextRound.hands,
             },
             newDiscards: [],
-            messages,
             completion,
             result: {
               applied: true,
@@ -669,13 +612,6 @@ Deno.serve(async (req: Request) => {
         const pub = publicView(nextRound);
         const actionId = `timeout_${roomId}_v${expectedVersion}_${nowMs}`;
 
-        const messages: Array<{ text: string; eventType: string }> = [
-          {
-            text: `وقت ${timedOutName} خلص! النظام سحب له ورقة عشوائية`,
-            eventType: "turn_timeout",
-          },
-        ];
-
         let completion = null;
         if (nextRound.status === "finished") {
           const points = roundPoints(nextRound.finishOrder);
@@ -705,7 +641,6 @@ Deno.serve(async (req: Request) => {
               hands: nextRound.hands,
             },
             newDiscards: toDiscardedPairs(nextRound.discarded.slice(prevRound.discarded.length), nextRound.turnNumber, timedOutUid),
-            messages,
             completion,
             result: { applied: true, version: nextRound.version },
           },
@@ -876,7 +811,6 @@ Deno.serve(async (req: Request) => {
               hands: round.hands,
             },
             newDiscards: toDiscardedPairs(round.discarded, 0, null),
-            messages: [],
             completion,
             result: { ok: true, roundId: round.id, roundNumber: nextRoundNumber },
           },

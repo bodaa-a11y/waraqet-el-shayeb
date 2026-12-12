@@ -6,7 +6,7 @@ let cachedKey = "";
 const jwkKeyCache = new Map<string, CryptoKey>();
 let jwksFetchedAt = 0;
 
-function decodeBase64UrlBytes(input: string): Uint8Array {
+function decodeBase64UrlBytes(input: string) {
   const padded = input.replace(/-/g, "+").replace(/_/g, "/") +
     "=".repeat((4 - (input.length % 4)) % 4);
   const bin = atob(padded);

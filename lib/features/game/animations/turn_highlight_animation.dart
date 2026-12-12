@@ -1,3 +1,4 @@
+import '../../../theme/cafe_style.dart';
 import 'package:flutter/material.dart';
 import '../../../localization/ar_eg_strings.dart';
 import '../../../theme/shayeb_theme.dart';
@@ -107,10 +108,9 @@ class CinematicTurnIndicator extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.touch_app_rounded,
+              const CafeIcon(
+                CafeArt.touch,
                 size: 14,
-                color: Color(0xFFFFEAC6),
               ),
               const SizedBox(width: 4),
               Flexible(

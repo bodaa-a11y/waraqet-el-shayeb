@@ -231,7 +231,7 @@ class _ChallengeV2PanelState extends State<ChallengeV2Panel> {
                 FilledButton(
                     onPressed:
                         _busy ? null : () => _act('vote', approved: true),
-                    child: const Text('اتنفّذ')),
+                    child: const Text('تم تنفيذ الحكم')),
                 OutlinedButton(
                     onPressed:
                         _busy ? null : () => _act('vote', approved: false),
@@ -246,7 +246,7 @@ class _ChallengeV2PanelState extends State<ChallengeV2Panel> {
               if (offer.mine && (picking || revealed || voting))
                 TextButton(
                     onPressed: _busy ? null : () => _act('skip'),
-                    child: const Text('تخطّي الحكم')),
+                    child: const Text('تخطي الحكم')),
               if (prompt != null && !skipped)
                 OutlinedButton(
                     onPressed: _shareArtwork,

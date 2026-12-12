@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 /// Abstraction over the platform audio backend for «راديو القعدة» and local music.
 ///
-/// Decoupled from `ShayebSoundService` so music focus, buffering watchdogs, and
+/// Decoupled from `ShayebSoundService` so music focus, startup timeouts, and
 /// live radio streaming operate independently of game SFX and networking.
 abstract class QadaMusicEngine {
   Stream<bool> get playingStream;
@@ -40,7 +40,7 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
       stayAwake: true,
       contentType: AndroidContentType.music,
       usageType: AndroidUsageType.media,
-      audioFocus: AndroidAudioFocus.gain,
+      audioFocus: AndroidAudioFocus.none, // The shared AudioSession owns focus.
     ),
     iOS: AudioContextIOS(
       category: AVAudioSessionCategory.playback,
@@ -62,7 +62,6 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
   StreamSubscription<void>? _completeSub;
   StreamSubscription<audio_session.AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _noisySub;
-  Timer? _bufferingWatchdog;
 
   bool _sessionConfigured = false;
   bool _contextConfigured = false;
@@ -93,8 +92,6 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
     _stateSub = _player.onPlayerStateChanged.listen(
       (state) {
         if (state == PlayerState.playing) {
-          _bufferingWatchdog?.cancel();
-          _bufferingWatchdog = null;
           _playingController.add(true);
         } else if (state == PlayerState.paused ||
             state == PlayerState.stopped ||
@@ -103,13 +100,11 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
         }
       },
       onError: (_) {
-        _bufferingWatchdog?.cancel();
         _errorController.add('تعذر تشغيل الصوت حالياً');
       },
     );
 
     _completeSub = _player.onPlayerComplete.listen((_) {
-      _bufferingWatchdog?.cancel();
       _completedController.add(null);
     });
   }
@@ -167,15 +162,16 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
     } catch (_) {}
   }
 
-  void _startBufferingWatchdog(String timeoutMessage) {
-    _bufferingWatchdog?.cancel();
-    _bufferingWatchdog = Timer(bufferingTimeout, () async {
-      _bufferingWatchdog = null;
-      try {
-        await _player.stop();
-      } catch (_) {}
-      _errorController.add(timeoutMessage);
-    });
+  Future<bool> _activateAudioSession() async {
+    try {
+      final session = await audio_session.AudioSession.instance;
+      if (await session.setActive(true)) return true;
+    } catch (_) {
+      // The incoming audio route may be unavailable.
+    }
+    _errorController
+        .add('تعذّر تفعيل الصوت دلوقتي. خلّص المكالمة أو جرّب تاني.');
+    return false;
   }
 
   @override
@@ -184,25 +180,20 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
     _targetVolume = volume.clamp(0.0, 1.0);
     if (_isWidgetTest) return;
 
-    try {
-      final session = await audio_session.AudioSession.instance;
-      await session.setActive(true);
-    } catch (_) {}
+    if (!await _activateAudioSession()) return;
 
-    _startBufferingWatchdog('البث غير متاح حالياً، جرّب محطة تانية');
     try {
       await _player.stop().timeout(const Duration(seconds: 2));
       await _player
           .play(
-            UrlSource(url, mimeType: 'audio/mpeg'),
+            UrlSource(url),
             volume: _targetVolume,
           )
           .timeout(bufferingTimeout);
     } on TimeoutException {
-      _bufferingWatchdog?.cancel();
+      await stop();
       _errorController.add('البث بطيء أو متوقف دلوقتي، جرّب محطة تانية');
     } catch (_) {
-      _bufferingWatchdog?.cancel();
       _errorController.add('مش عارفين نوصل للمحطة دي دلوقتي، جرّب محطة تانية');
     }
   }
@@ -213,12 +204,8 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
     _targetVolume = volume.clamp(0.0, 1.0);
     if (_isWidgetTest) return;
 
-    try {
-      final session = await audio_session.AudioSession.instance;
-      await session.setActive(true);
-    } catch (_) {}
+    if (!await _activateAudioSession()) return;
 
-    _bufferingWatchdog?.cancel();
     try {
       await _player.stop().timeout(const Duration(seconds: 2));
       await _player
@@ -231,7 +218,6 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
 
   @override
   Future<void> pause() async {
-    _bufferingWatchdog?.cancel();
     if (_isWidgetTest) return;
     try {
       await _player.pause().timeout(const Duration(seconds: 2));
@@ -241,10 +227,7 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
   @override
   Future<void> resume() async {
     if (_isWidgetTest) return;
-    try {
-      final session = await audio_session.AudioSession.instance;
-      await session.setActive(true);
-    } catch (_) {}
+    if (!await _activateAudioSession()) return;
     try {
       await _player.resume().timeout(const Duration(seconds: 3));
     } catch (_) {
@@ -254,7 +237,6 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
 
   @override
   Future<void> stop() async {
-    _bufferingWatchdog?.cancel();
     if (_isWidgetTest) return;
     try {
       await _player.stop().timeout(const Duration(seconds: 2));
@@ -284,7 +266,6 @@ class AudioPlayersQadaMusicEngine implements QadaMusicEngine {
 
   @override
   Future<void> dispose() async {
-    _bufferingWatchdog?.cancel();
     await _stateSub?.cancel();
     await _completeSub?.cancel();
     await _interruptionSub?.cancel();

@@ -194,10 +194,9 @@ class _AnimatedEgyptianCharacterAvatarState
                               color: Colors.black87,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.wifi_off_rounded,
+                            child: const CafeIcon(
+                              CafeArt.connectivityOff,
                               size: 12,
-                              color: Colors.orangeAccent,
                             ),
                           ),
                         ),

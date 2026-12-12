@@ -133,9 +133,8 @@ class _OnboardingProfileScreenState
                           decoration: InputDecoration(
                             hintText: ArEgStrings.chooseNicknameHint,
                             errorText: _validationError,
-                            prefixIcon: const Icon(
-                              Icons.person_outline,
-                              color: ShayebColors.goldenAccent,
+                            prefixIcon: const CafeIcon(
+                              CafeArt.profile,
                             ),
                           ),
                         ),
@@ -206,7 +205,7 @@ class _OnboardingProfileScreenState
                         const SizedBox(height: 24),
                         ElevatedButton.icon(
                           onPressed: _saveProfile,
-                          icon: const Icon(Icons.play_arrow_rounded),
+                          icon: const CafeIcon(CafeArt.play),
                           label: const Text(ArEgStrings.saveAndEnter),
                         ),
                         const SizedBox(height: 8),

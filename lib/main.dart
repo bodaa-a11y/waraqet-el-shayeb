@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
 import 'core/music/qada_music_controller.dart';
 import 'features/chat/presentation/room_chat_sheet.dart';
+import 'features/basra/presentation/basra_screen.dart';
+import 'features/platform/game_platform.dart';
+import 'features/platform/game_selection_screen.dart';
 import 'features/game/application/game_controller.dart';
 import 'features/game/application/game_visual_theme_provider.dart';
 import 'features/game/domain/bot_behavior.dart';
@@ -22,7 +25,8 @@ import 'theme/shayeb_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _initializeSupabaseIfConfigured();
-  runApp(const ProviderScope(child: ElShayebOnlineApp()));
+  runApp(
+      const ProviderScope(child: ElShayebOnlineApp(gameSelectionFirst: true)));
 }
 
 Future<void> _initializeSupabaseIfConfigured() async {
@@ -42,6 +46,8 @@ Future<void> _initializeSupabaseIfConfigured() async {
 
 enum AppRouteStage {
   splash,
+  gameSelection,
+  basra,
   onboarding,
   home,
   createRoom,
@@ -58,10 +64,12 @@ class ElShayebOnlineApp extends ConsumerStatefulWidget {
     super.key,
     this.skipOnboarding = false,
     this.skipSplash,
+    this.gameSelectionFirst = false,
   });
 
   final bool skipOnboarding;
   final bool? skipSplash;
+  final bool gameSelectionFirst;
 
   @override
   ConsumerState<ElShayebOnlineApp> createState() => _ElShayebOnlineAppState();
@@ -69,7 +77,12 @@ class ElShayebOnlineApp extends ConsumerStatefulWidget {
 
 class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
   late AppRouteStage _stage;
+  bool _createPublicRoom = false;
   bool _guidedPractice = false;
+  bool _firstProfile = true;
+  AppRouteStage get _startPage => widget.gameSelectionFirst
+      ? AppRouteStage.gameSelection
+      : AppRouteStage.home;
   late final AppLifecycleListener _lifecycleListener;
 
   @override
@@ -77,9 +90,7 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
     super.initState();
     final effectiveSkipSplash = widget.skipSplash ?? widget.skipOnboarding;
     _stage = effectiveSkipSplash
-        ? (widget.skipOnboarding
-            ? AppRouteStage.home
-            : AppRouteStage.onboarding)
+        ? (widget.skipOnboarding ? _startPage : AppRouteStage.onboarding)
         : AppRouteStage.splash;
     _lifecycleListener = AppLifecycleListener(
       onPause: () => ref
@@ -247,9 +258,8 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
         onCompleted: () {
           if (!mounted) return;
           setState(() {
-            _stage = widget.skipOnboarding
-                ? AppRouteStage.home
-                : AppRouteStage.onboarding;
+            _stage =
+                widget.skipOnboarding ? _startPage : AppRouteStage.onboarding;
           });
         },
       );
@@ -279,12 +289,25 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
 
     switch (_stage) {
       case AppRouteStage.splash:
+      case AppRouteStage.gameSelection:
+        return GameSelectionScreen(onOpen: (game) {
+          setState(() => _stage = game == GameKind.basra
+              ? AppRouteStage.basra
+              : AppRouteStage.home);
+        });
+      case AppRouteStage.basra:
+        return BasraScreen(
+            onBack: () => setState(() => _stage = AppRouteStage.gameSelection));
       case AppRouteStage.onboarding:
         return OnboardingProfileScreen(
-          onCompleted: () => setState(() => _stage = AppRouteStage.home),
+          onCompleted: () => setState(() {
+            _stage = _firstProfile ? _startPage : AppRouteStage.home;
+            _firstProfile = false;
+          }),
         );
       case AppRouteStage.createRoom:
         return CreateRoomScreen(
+          initiallyPublic: _createPublicRoom,
           onRoomCreated: (_) =>
               setState(() => _stage = AppRouteStage.activeRoom),
           onBack: () => setState(() => _stage = AppRouteStage.home),
@@ -298,8 +321,10 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
         return PublicRoomsScreen(
           onJoinRoomId: (_) =>
               setState(() => _stage = AppRouteStage.activeRoom),
-          onCreateInstead: () =>
-              setState(() => _stage = AppRouteStage.createRoom),
+          onCreateInstead: () => setState(() {
+            _createPublicRoom = true;
+            _stage = AppRouteStage.createRoom;
+          }),
           onBack: () => setState(() => _stage = AppRouteStage.home),
         );
       case AppRouteStage.howToPlay:
@@ -322,7 +347,13 @@ class _ElShayebOnlineAppState extends ConsumerState<ElShayebOnlineApp> {
       case AppRouteStage.home:
       case AppRouteStage.activeRoom:
         return HomeScreen(
-          onCreateRoom: () => setState(() => _stage = AppRouteStage.createRoom),
+          onGameSelection: widget.gameSelectionFirst
+              ? () => setState(() => _stage = AppRouteStage.gameSelection)
+              : null,
+          onCreateRoom: () => setState(() {
+            _createPublicRoom = false;
+            _stage = AppRouteStage.createRoom;
+          }),
           onJoinByCode: () => setState(() => _stage = AppRouteStage.joinByCode),
           onBrowsePublicRooms: () =>
               setState(() => _stage = AppRouteStage.publicRooms),

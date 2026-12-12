@@ -1,3 +1,4 @@
+import '../../../../theme/cafe_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/game_visual_theme_provider.dart';
@@ -30,18 +31,16 @@ class ThemeSwitcherWidget extends ConsumerWidget {
             value: type,
             child: Row(
               children: [
-                Icon(
+                CafeIcon(
                   type == GameVisualThemeType.ahwaClassic
-                      ? Icons.local_cafe_rounded
-                      : Icons.nights_stay_rounded,
-                  color: GameVisualTheme.fromType(type).goldColor,
+                      ? CafeArt.coffee
+                      : CafeArt.night,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(GameVisualTheme.fromType(type).title),
                 ),
-                if (current == type)
-                  const Icon(Icons.check_rounded, color: Color(0xFFE7BE70)),
+                if (current == type) const CafeIcon(CafeArt.check),
               ],
             ),
           ),
@@ -60,12 +59,11 @@ class ThemeSwitcherWidget extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              CafeIcon(
                 current == GameVisualThemeType.ahwaClassic
-                    ? Icons.local_cafe_rounded
-                    : Icons.nights_stay_rounded,
+                    ? CafeArt.coffee
+                    : CafeArt.night,
                 size: 16,
-                color: theme.goldColor,
               ),
               const SizedBox(width: 5),
               Flexible(
@@ -81,7 +79,7 @@ class ThemeSwitcherWidget extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 3),
-              Icon(Icons.keyboard_arrow_down, size: 15, color: theme.goldColor),
+              const CafeIcon(CafeArt.chevron, size: 15),
             ],
           ),
         ),

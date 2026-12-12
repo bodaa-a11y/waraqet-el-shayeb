@@ -103,7 +103,7 @@ class _GameTopBar extends StatelessWidget {
           const SizedBox(width: 3),
           ArtAction(
               label: 'شات القعدة',
-              art: CafeArt.reaction,
+              art: CafeArt.chat,
               dark: true,
               onTap: onChat),
         ],
@@ -136,7 +136,7 @@ class _GameBanner extends StatelessWidget {
             ),
             InkWell(
               onTap: onClose,
-              child: const Icon(Icons.close, color: Colors.white70, size: 17),
+              child: const CafeIcon(CafeArt.close, size: 17),
             ),
           ],
         ),
@@ -159,16 +159,16 @@ class _GameBottomTipBar extends StatelessWidget {
           top: BorderSide(color: theme.goldColor.withValues(alpha: 0.25)),
         ),
       ),
-      child: Row(
+      child: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.info_outline_rounded,
+          CafeIcon(
+            CafeArt.info,
             size: 13,
-            color: theme.goldColor.withValues(alpha: 0.78),
+            state: CafeIconState.inactive,
           ),
-          const SizedBox(width: 6),
-          const Flexible(
+          SizedBox(width: 6),
+          Flexible(
             child: Text(
               'كوّن أزواج من نفس الرقم، ومتخليش ورقة الشايب تفضل معاك!',
               maxLines: 1,
